@@ -923,13 +923,13 @@ Schedule::command('attendance:faculty-summary morning')
     ->description('Morning faculty attendance summary');
 
 Schedule::command('attendance:faculty-summary evening')
-    ->dailyAt('17:10')
+    ->dailyAt('18:00')
     ->skip(fn() => now()->isSunday())
     ->name('faculty-attendance-evening')
     ->description('Evening faculty check-out summary');
 
 Schedule::command('attendance:faculty-summary-monthly')
-    ->lastDayOfMonth('09:00')
+    ->lastDayOfMonth('21:00')
     ->name('faculty-attendance-monthly')
     ->description('Monthly faculty attendance summary');
 

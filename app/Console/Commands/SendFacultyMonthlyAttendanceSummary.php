@@ -17,7 +17,7 @@ class SendFacultyMonthlyAttendanceSummary extends Command
      *
      * @var string
      */
-    protected $signature = 'attendance:faculty-summary-monthly';
+    protected $signature = 'attendance:faculty-summary-monthly {--month= : The month to process (Y-m format or "previous", defaults to current month)}';
 
     /**
      * The console command description.
@@ -31,7 +31,15 @@ class SendFacultyMonthlyAttendanceSummary extends Command
      */
     public function handle()
     {
-        $now = Carbon::now();
+        $monthOption = $this->option('month');
+        if ($monthOption === 'previous' || $monthOption === 'last') {
+            $now = Carbon::now()->subMonth();
+        } elseif ($monthOption) {
+            $now = Carbon::parse($monthOption);
+        } else {
+            $now = Carbon::now();
+        }
+
         $monthName = $now->format('F Y');
         
         $this->info("Preparing monthly faculty attendance summary for {$monthName}...");
@@ -44,13 +52,20 @@ class SendFacultyMonthlyAttendanceSummary extends Command
             ->orderBy('name')
             ->get();
 
-        $startOfMonth = now()->startOfMonth()->toDateString();
-        $endOfMonth = now()->endOfMonth()->toDateString();
+        $startOfMonth = $now->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $now->copy()->endOfMonth()->toDateString();
 
         $records = FacultyAttendance::whereIn('faculty_id', $faculties->pluck('id'))
             ->whereBetween('attendance_date', [$startOfMonth, $endOfMonth])
             ->get()
             ->groupBy('faculty_id');
+
+        $firstPunches = FacultyAttendance::whereIn('faculty_id', $faculties->pluck('id'))
+            ->whereIn('status', ['present', 'late', 'half_day'])
+            ->selectRaw('faculty_id, MIN(attendance_date) as first_date')
+            ->groupBy('faculty_id')
+            ->pluck('first_date', 'faculty_id')
+            ->toArray();
 
         $loginsPerDate = FacultyAttendance::whereIn('faculty_id', $faculties->pluck('id'))
             ->whereBetween('attendance_date', [$startOfMonth, $endOfMonth])
@@ -76,8 +91,14 @@ class SendFacultyMonthlyAttendanceSummary extends Command
         ];
 
         foreach ($faculties as $faculty) {
-            $facultyRecords = ($records->get($faculty->id) ?? collect())->keyBy('attendance_date');
+            $facultyRecords = ($records->get($faculty->id) ?? collect())->mapWithKeys(function ($item) {
+                $d = is_string($item->attendance_date) ? substr($item->attendance_date, 0, 10) : $item->attendance_date->format('Y-m-d');
+                return [$d => $item];
+            });
             
+            $profileStartDate = $faculty->created_at ? $faculty->created_at->startOfDay() : null;
+            $firstBiometricUse = $firstPunches[$faculty->id] ?? null;
+
             $presentCount = 0;
             $lateCount = 0;
             $halfDayCount = 0;
@@ -85,11 +106,11 @@ class SendFacultyMonthlyAttendanceSummary extends Command
             $excusedCount = 0;
             $trackedHours = 0;
             $actualHours = 0;
-            $totalDaysTracked = 0;
 
             $current = Carbon::parse($startOfMonth);
             $end = Carbon::parse($endOfMonth);
-            $todayStr = now()->toDateString();
+            $today = Carbon::today();
+            $todayStr = $today->toDateString();
 
             // We only track up to today, or the end of the month, whichever is earlier
             $trackingEnd = $end->isFuture() ? Carbon::parse($todayStr) : $end;
@@ -98,52 +119,57 @@ class SendFacultyMonthlyAttendanceSummary extends Command
                 $dateStr = $current->format('Y-m-d');
                 $isSunday = $current->isSunday();
                 $isExplicitHoliday = in_array($dateStr, $holidays);
-                $hasFewerThanTwoLogins = ($loginsPerDate[$dateStr] ?? 0) < 2;
-                $isLowLoginHoliday = ($current->lt(today()) && $hasFewerThanTwoLogins);
+                $hasFewerThanTwoLogins = isset($loginsPerDate[$dateStr]) ? ($loginsPerDate[$dateStr] < 2) : true;
+                $isLowLoginHoliday = ($current->lt($today) && $hasFewerThanTwoLogins);
                 $isHoliday = $isSunday || $isExplicitHoliday || $isLowLoginHoliday;
 
-                if (!$isSunday && !$isHoliday) {
-                    $totalDaysTracked++;
+                if ($facultyRecords->has($dateStr)) {
+                    $record = $facultyRecords->get($dateStr);
+                    $status = strtolower(trim($record->status));
 
-                    if ($facultyRecords->has($dateStr)) {
-                        $record = $facultyRecords->get($dateStr);
-                        $status = strtolower(trim($record->status));
-
-                        if ($status === 'present') {
-                            $presentCount++;
-                        } elseif ($status === 'late') {
-                            $lateCount++;
-                        } elseif ($status === 'half_day') {
-                            $halfDayCount++;
-                        } elseif ($status === 'absent') {
+                    if ($status === 'present') {
+                        $presentCount++;
+                    } elseif ($status === 'late') {
+                        $lateCount++;
+                    } elseif ($status === 'half_day') {
+                        $halfDayCount++;
+                    } elseif ($status === 'excused') {
+                        $excusedCount++;
+                    } elseif ($status === 'holiday') {
+                        // Explicit holiday, do not count as absent
+                    } elseif ($status === 'absent') {
+                        if (!$isHoliday) {
                             $absentCount++;
-                        } elseif ($status === 'excused') {
-                            $excusedCount++;
-                            $totalDaysTracked--; // Don't count excused days as required working days
-                        } elseif ($status === 'holiday') {
-                            $totalDaysTracked--; // Don't count holiday days as required working days
-                        } else {
-                            $absentCount++; // Default any weird status to absent
-                        }
-
-                        // Add tracked hours (from DB)
-                        $trackedHours += (float) $record->working_hours;
-
-                        // Calculate actual hours (checkout - checkin)
-                        if ($record->check_in_time && $record->check_out_time) {
-                            $checkIn = Carbon::parse($record->check_in_time);
-                            $checkOut = Carbon::parse($record->check_out_time);
-                            if ($checkOut->greaterThan($checkIn)) {
-                                $actualHours += abs($checkOut->diffInMinutes($checkIn)) / 60;
-                            }
                         }
                     } else {
-                        // Missing record on a working day = absent
+                        if (!$isHoliday) {
+                            $absentCount++;
+                        }
+                    }
+
+                    // Add tracked hours (from DB)
+                    $trackedHours += (float) ($record->working_hours ?? 0);
+
+                    // Calculate actual hours (checkout - checkin)
+                    if ($record->check_in_time && $record->check_out_time) {
+                        $checkIn = Carbon::parse(str_contains($record->check_in_time, '-') ? $record->check_in_time : "{$dateStr} {$record->check_in_time}");
+                        $checkOut = Carbon::parse(str_contains($record->check_out_time, '-') ? $record->check_out_time : "{$dateStr} {$record->check_out_time}");
+                        if ($checkOut->greaterThan($checkIn)) {
+                            $actualHours += abs($checkOut->diffInMinutes($checkIn)) / 60;
+                        }
+                    }
+                } else {
+                    $shouldIgnore = ($profileStartDate && $current->lt($profileStartDate)) || 
+                                    ($firstBiometricUse && $current->lt(Carbon::parse($firstBiometricUse)));
+
+                    if (!$shouldIgnore && !$isHoliday) {
                         $absentCount++;
                     }
                 }
                 $current->addDay();
             }
+
+            $totalDaysTracked = $presentCount + $lateCount + $halfDayCount + $absentCount;
 
             $attendanceData['records'][] = [
                 'faculty_name' => $faculty->name,
