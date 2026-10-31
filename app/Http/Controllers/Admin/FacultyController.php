@@ -203,6 +203,7 @@ class FacultyController extends Controller
             'department' => ['nullable', 'string', 'max:100'],
             'employee_id' => ['nullable', 'string', 'max:50', 'unique:users,employee_id,'.$faculty->id],
             'biometric_employee_code' => ['nullable', 'string', 'max:50', 'unique:users,biometric_employee_code,'.$faculty->id],
+            'status' => ['nullable', 'string', 'in:active,inactive'],
             'custom_check_in_time' => ['nullable', 'date_format:H:i'],
             'custom_check_out_time' => ['nullable', 'date_format:H:i'],
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
@@ -226,6 +227,9 @@ class FacultyController extends Controller
             }
             if ($request->has('biometric_employee_code')) {
                 $updateData['biometric_employee_code'] = $request->biometric_employee_code;
+            }
+            if ($request->has('status')) {
+                $updateData['status'] = $request->status;
             }
             
             // Allow nulling out custom times

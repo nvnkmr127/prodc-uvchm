@@ -86,6 +86,17 @@
                 </div>
             </div>
 
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="status" class="form-label font-weight-bold">Employment Status</label>
+                    <select class="form-control" name="status" id="status">
+                        <option value="active" {{ old('status', $faculty->status) === 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="inactive" {{ old('status', $faculty->status) === 'inactive' ? 'selected' : '' }}>Inactive / Resigned</option>
+                    </select>
+                    <small class="text-muted">Setting to "Inactive / Resigned" stops tracking and excludes them from daily & monthly attendance emails.</small>
+                </div>
+            </div>
+
             <hr class="my-4">
             <h5 class="h6 font-weight-bold text-gray-800 mb-3">Custom Attendance Timings (Optional)</h5>
             <p class="text-muted small mb-3">Leave these empty to use the default global college timings (09:00 AM - 05:00 PM). If you set a custom time here, it will be used specifically for this faculty member.</p>
