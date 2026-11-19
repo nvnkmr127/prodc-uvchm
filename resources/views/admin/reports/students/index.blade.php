@@ -253,7 +253,6 @@
                                     @if($student->mentor)
                                         <div class="d-flex flex-column">
                                             <span class="small font-weight-bold text-dark"><i class="fas fa-user-tie text-primary mr-1 d-print-none"></i>{{ $student->mentor->name }}</span>
-                                            <span class="text-xxs text-muted">{{ $student->mentor->email ?: '' }}</span>
                                         </div>
                                     @else
                                         <span class="badge badge-light text-muted border px-2 py-1 font-weight-normal">Unassigned</span>

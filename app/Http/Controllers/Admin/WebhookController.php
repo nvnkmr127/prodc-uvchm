@@ -1007,24 +1007,27 @@ class WebhookController extends Controller
                 ],
             ]);
         } elseif ($eventName === 'attendance.daily_absent') {
-            return array_merge($basePayload, [
-                'date' => now()->toDateString(),
-                'absent_count' => 2,
-                'students' => [
-                    [
-                        'id' => 101,
-                        'name' => 'Alice Brown',
-                        'batch' => 'Evening Batch A',
-                        'parent_phone' => '9887766554',
-                    ],
-                    [
-                        'id' => 108,
-                        'name' => 'Bob White',
-                        'batch' => 'Evening Batch A',
-                        'parent_phone' => '9776655443',
-                    ],
+            return [
+                'event' => 'attendance.daily_absent',
+                'event_id' => 'evt_'.Str::random(12),
+                'webhook_id' => $webhook->id,
+                'timestamp' => now()->toIso8601String(),
+                'date' => now()->format('Y-m-d'),
+                'student' => [
+                    'id' => 101,
+                    'name' => 'John Doe',
+                    'enrollment_number' => 'STD-2024-001',
+                    'batch' => 'Evening Batch A',
+                    'course' => 'Full Stack Development',
+                    'phone' => '9887766554',
+                    'father_name' => 'Richard Doe',
+                    'parent_phone' => '9887766555',
                 ],
-            ]);
+                'metadata' => [
+                    'total_absent_today' => 5,
+                    'biometric_present_count' => 42,
+                ],
+            ];
         } else {
             // Generic sample data for other eloquent events (created/updated/deleted)
             $modelName = ucfirst(explode('.', $eventName)[0] ?? 'Resource');

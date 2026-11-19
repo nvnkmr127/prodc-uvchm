@@ -39,7 +39,14 @@ class StudentReportController extends Controller
             if ($mentorId === 'unassigned') {
                 $query->whereNull('mentor_id');
             } else {
-                $query->where('mentor_id', $mentorId);
+                $mentorUser = User::find($mentorId);
+                if ($mentorUser && filled($mentorUser->name)) {
+                    // Match mentor by ID or by identical mentor name (handles duplicated user accounts)
+                    $sameNamedIds = User::where('name', $mentorUser->name)->pluck('id')->toArray();
+                    $query->whereIn('mentor_id', $sameNamedIds);
+                } else {
+                    $query->where('mentor_id', $mentorId);
+                }
             }
         }
 
@@ -75,7 +82,12 @@ class StudentReportController extends Controller
         $batches = Batch::when($request->course_id, function($q) use ($request) {
             return $q->where('course_id', $request->course_id);
         })->where('status', 'active')->orderBy('name')->get();
-        $mentors = User::where('status', 'active')->orderBy('name')->get();
+        $mentors = User::where('status', 'active')
+            ->orWhereIn('id', Student::whereNotNull('mentor_id')->select('mentor_id'))
+            ->orderBy('name')
+            ->get()
+            ->unique(fn($u) => trim(strtolower($u->name)))
+            ->values();
 
         return view('admin.reports.students.index', compact(
             'paginatedResults', 'courses', 'batches', 'mentors'

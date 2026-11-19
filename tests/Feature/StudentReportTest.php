@@ -34,8 +34,10 @@ class StudentReportTest extends TestCase
 
     public function test_student_report_filters_by_mentor_and_displays_mentors()
     {
-        $mentor1 = User::factory()->create(['name' => 'Dr. Jane Mentor']);
-        $mentor2 = User::factory()->create(['name' => 'Prof. John Mentor']);
+        $mentor1 = User::factory()->create(['name' => 'Dr. Jane Mentor', 'email' => 'jane.mentor@college.edu']);
+        // Duplicate name user with different ID
+        $mentor1Duplicate = User::factory()->create(['name' => 'Dr. Jane Mentor', 'email' => 'jane.mentor2@college.edu']);
+        $mentor2 = User::factory()->create(['name' => 'Prof. John Mentor', 'email' => 'john.mentor@college.edu']);
 
         $course = Course::factory()->create();
         $batch = Batch::factory()->create(['course_id' => $course->id]);
@@ -43,6 +45,13 @@ class StudentReportTest extends TestCase
         $student1 = Student::factory()->create([
             'name' => 'Alice Mentee',
             'mentor_id' => $mentor1->id,
+            'batch_id' => $batch->id,
+            'status' => 'active'
+        ]);
+
+        $student1b = Student::factory()->create([
+            'name' => 'Dan Mentee',
+            'mentor_id' => $mentor1Duplicate->id,
             'batch_id' => $batch->id,
             'status' => 'active'
         ]);
@@ -61,7 +70,7 @@ class StudentReportTest extends TestCase
             'status' => 'active'
         ]);
 
-        // 1. Visit index - should show mentor dropdown and customise print button
+        // 1. Visit index - should show mentor dropdown with unique names and NO mentor emails
         $response = $this->actingAs($this->admin)->get(route('admin.reports.students.index'));
         $response->assertStatus(200);
         $response->assertSee('All Mentors');
@@ -71,11 +80,22 @@ class StudentReportTest extends TestCase
         $response->assertSee('Alice Mentee');
         $response->assertSee('Bob Mentee');
         $response->assertSee('Charlie Unassigned');
+        
+        // Assert mentor email does NOT appear in report table
+        $response->assertDontSee('jane.mentor@college.edu');
+        $response->assertDontSee('john.mentor@college.edu');
 
-        // 2. Filter by mentor1
+        // Check dropdown has Dr. Jane Mentor exactly once
+        $content = $response->getContent();
+        $matches = [];
+        preg_match_all('/>Dr\. Jane Mentor<\/option>/', $content, $matches);
+        $this->assertCount(1, $matches[0], 'Dr. Jane Mentor should only appear once in dropdown.');
+
+        // 2. Filter by mentor1 - matches students assigned to mentor1 or duplicate account
         $responseMentor1 = $this->actingAs($this->admin)->get(route('admin.reports.students.index', ['mentor_id' => $mentor1->id]));
         $responseMentor1->assertStatus(200);
         $responseMentor1->assertSee('Alice Mentee');
+        $responseMentor1->assertSee('Dan Mentee');
         $responseMentor1->assertDontSee('Bob Mentee');
         $responseMentor1->assertDontSee('Charlie Unassigned');
 
@@ -86,12 +106,13 @@ class StudentReportTest extends TestCase
         $responseUnassigned->assertDontSee('Alice Mentee');
         $responseUnassigned->assertDontSee('Bob Mentee');
 
-        // 4. Test export includes mentor
+        // 4. Test export includes mentor name but not email
         $exportResponse = $this->actingAs($this->admin)->get(route('admin.reports.students.export', ['mentor_id' => $mentor1->id]));
         $exportResponse->assertStatus(200);
-        $content = $exportResponse->streamedContent();
-        $this->assertStringContainsString('Mentor', $content);
-        $this->assertStringContainsString('Dr. Jane Mentor', $content);
-        $this->assertStringNotContainsString('Bob Mentee', $content);
+        $exportContent = $exportResponse->streamedContent();
+        $this->assertStringContainsString('Mentor', $exportContent);
+        $this->assertStringContainsString('Dr. Jane Mentor', $exportContent);
+        $this->assertStringNotContainsString('jane.mentor@college.edu', $exportContent);
+        $this->assertStringNotContainsString('Bob Mentee', $exportContent);
     }
 }
