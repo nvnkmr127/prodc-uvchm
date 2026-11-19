@@ -124,29 +124,45 @@ class AttendanceService
      */
     public function getAbsentStudentsForDate(Carbon $date): Collection
     {
-        // 1. Get IDs of students who marked attendance (Present, Late, or Excused)
-        $presentStudentIds = \App\Models\Attendance::whereDate('attendance_date', $date)
+        // 1. Get IDs of students who marked attendance (Present, Late, or Excused) and batch counts
+        $attendancesToday = Attendance::whereDate('attendance_date', $date)
             ->whereIn('status', ['present', 'late', 'excused'])
-            ->pluck('student_id');
+            ->get(['student_id', 'batch_id']);
 
-        // 2. [NEW] Get IDs of Batches currently marked as "On Internship"
+        $presentStudentIds = $attendancesToday->pluck('student_id');
+        $presentCountsByBatch = $attendancesToday->groupBy('batch_id')->map->count();
 
-        // 3. Get Active Students who are:
-        //    - NOT Present
-        //    - NOT in an Internship Batch (Whole batch exclusion)
-        return Student::where('status', 'active')
-            ->has('attendances') // [NEW] Ensure at least one punch exists
-            ->whereNotIn('id', $presentStudentIds)
-            ->whereHas('batch', function ($q) use ($date) {
-                // Keep students if: (Not Flagged Internship OR Null) AND (Internship Start Date is Null OR Future)
-                $q->where(function ($sq) {
-                    $sq->where('is_on_internship', '!=', 1)
-                        ->orWhereNull('is_on_internship');
-                })->where(function ($sq) use ($date) {
-                    $sq->whereNull('internship_start_date')
-                        ->orWhere('internship_start_date', '>', $date);
-                });
+        // 2. Identify batches with valid attendance recorded for this date.
+        // Unrecorded / unsynced batches (< 20% presence or min 3 students) are excluded to prevent false absent alerts.
+        $validBatchIds = Batch::where('status', 'active')
+            ->where(function ($sq) {
+                $sq->where('is_on_internship', '!=', 1)
+                    ->orWhereNull('is_on_internship');
             })
+            ->where(function ($sq) use ($date) {
+                $sq->whereNull('internship_start_date')
+                    ->orWhere('internship_start_date', '>', $date);
+            })
+            ->withCount(['students' => function ($q) {
+                $q->where('status', 'active');
+            }])
+            ->get()
+            ->filter(function ($batch) use ($presentCountsByBatch) {
+                $presentCount = $presentCountsByBatch->get($batch->id, 0);
+                $activeCount = $batch->students_count;
+                if ($activeCount === 0 || $presentCount === 0) {
+                    return false;
+                }
+                $threshold = $activeCount >= 5 ? max(3, (int) ceil($activeCount * 0.20)) : 1;
+                return $presentCount >= $threshold;
+            })
+            ->pluck('id');
+
+        // 3. Return active students who are absent ONLY from batches where attendance was recorded
+        return Student::where('status', 'active')
+            ->has('attendances') // Ensure at least one punch exists historically
+            ->whereIn('batch_id', $validBatchIds)
+            ->whereNotIn('id', $presentStudentIds)
             ->with(['batch.course'])
             ->get()
             ->map(function ($student) {

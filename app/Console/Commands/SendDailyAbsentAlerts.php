@@ -50,17 +50,16 @@ class SendDailyAbsentAlerts extends Command
             return 0;
         }
 
-        // 3. Biometric Data Sufficiency Check
-        $biometricCount = Attendance::whereDate('attendance_date', now())
-            ->whereNotNull('device_id')
-            ->whereIn('status', ['present', 'late'])
+        // 3. Attendance Data Sufficiency Check (Biometric or Manual)
+        $presentCount = Attendance::whereDate('attendance_date', now())
+            ->whereIn('status', ['present', 'late', 'excused'])
             ->count();
 
-        $this->info("📊 Biometric Presence Count: $biometricCount");
-        Log::channel('attendance-webhook')->info("Biometric Presence Count: $biometricCount");
+        $this->info("📊 Presence Count: $presentCount");
+        Log::channel('attendance-webhook')->info("Presence Count: $presentCount");
 
-        if (! $this->option('force') && $biometricCount < 10) {
-            $msg = "⚠️  Only $biometricCount students marked present. Threshold is 10. Skipping.";
+        if (! $this->option('force') && $presentCount < 10) {
+            $msg = "⚠️  Only $presentCount students marked present. Threshold is 10. Skipping.";
             $this->warn($msg);
             Log::channel('attendance-webhook')->warning($msg);
 
@@ -118,7 +117,7 @@ class SendDailyAbsentAlerts extends Command
                 'student' => $student,
                 'metadata' => [
                     'total_absent_today' => $absentStudents->count(),
-                    'biometric_present_count' => $biometricCount,
+                    'present_count' => $presentCount,
                 ],
             ];
 
