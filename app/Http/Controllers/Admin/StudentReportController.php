@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Exports\StudentReportExport;
 use App\Models\Batch;
 use App\Models\Course;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentReportController extends Controller
@@ -97,10 +99,19 @@ class StudentReportController extends Controller
     public function export(Request $request)
     {
         $results = $this->getBaseQuery($request)->latest()->get();
+        $format = strtolower($request->input('format', 'xlsx'));
+        $columnsParam = $request->input('columns');
+        $columns = is_array($columnsParam) ? $columnsParam : (is_string($columnsParam) && strlen($columnsParam) ? explode(',', $columnsParam) : null);
+
+        $filename = 'Student_Report_'.now()->format('Ymd_His');
+
+        if ($format === 'xlsx' || $format === 'excel') {
+            return Excel::download(new StudentReportExport($results, $columns), "{$filename}.xlsx");
+        }
 
         $headers = [
             "Content-type"        => "text/csv",
-            "Content-Disposition" => "attachment; filename=Student_Report_".now()->format('Ymd_His').".csv",
+            "Content-Disposition" => "attachment; filename={$filename}.csv",
             "Pragma"              => "no-cache",
             "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
             "Expires"             => "0"

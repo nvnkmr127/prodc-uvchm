@@ -106,8 +106,17 @@ class StudentReportTest extends TestCase
         $responseUnassigned->assertDontSee('Alice Mentee');
         $responseUnassigned->assertDontSee('Bob Mentee');
 
-        // 4. Test export includes mentor name but not email
-        $exportResponse = $this->actingAs($this->admin)->get(route('admin.reports.students.export', ['mentor_id' => $mentor1->id]));
+        // 4. Test default Excel (.xlsx) export
+        $exportExcelResponse = $this->actingAs($this->admin)->get(route('admin.reports.students.export', [
+            'mentor_id' => $mentor1->id,
+            'format' => 'xlsx',
+            'columns' => 'id,identification,mentor'
+        ]));
+        $exportExcelResponse->assertStatus(200);
+        $this->assertStringContainsString('spreadsheetml.sheet', $exportExcelResponse->headers->get('content-type'));
+
+        // 5. Test CSV export includes mentor name but not email
+        $exportResponse = $this->actingAs($this->admin)->get(route('admin.reports.students.export', ['mentor_id' => $mentor1->id, 'format' => 'csv']));
         $exportResponse->assertStatus(200);
         $exportContent = $exportResponse->streamedContent();
         $this->assertStringContainsString('Mentor', $exportContent);

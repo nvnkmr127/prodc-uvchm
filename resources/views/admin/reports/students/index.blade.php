@@ -410,7 +410,10 @@
                 </div>
             </div>
             <div class="modal-footer bg-light py-2">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-secondary mr-auto" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" onclick="exportConfiguredExcel()">
+                    <i class="fas fa-file-excel mr-1"></i> Export Custom Excel
+                </button>
                 <button type="button" class="btn btn-primary" onclick="executeConfiguredPrint()">
                     <i class="fas fa-print mr-1"></i> Print Now
                 </button>
@@ -977,6 +980,28 @@
         setTimeout(() => {
             window.triggerPrint();
         }, 300);
+    };
+
+    window.exportConfiguredExcel = function() {
+        // Collect currently visible columns in user-configured order
+        const visibleCols = config.columns
+            .filter(c => c.defaultVisible !== false)
+            .map(c => c.id);
+
+        const currentUrl = new URL("{{ route('admin.reports.students.export') }}", window.location.origin);
+        // Include existing query filters from current page (mentor, course, batch, search, etc.)
+        const searchParams = new URLSearchParams(window.location.search);
+        searchParams.forEach((val, key) => {
+            if (key !== 'page' && key !== 'per_page') {
+                currentUrl.searchParams.set(key, val);
+            }
+        });
+        currentUrl.searchParams.set('format', 'xlsx');
+        if (visibleCols.length > 0) {
+            currentUrl.searchParams.set('columns', visibleCols.join(','));
+        }
+
+        window.location.href = currentUrl.toString();
     };
 
     // Initialize
