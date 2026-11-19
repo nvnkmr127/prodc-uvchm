@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Batch;
 use App\Models\Course;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -16,11 +17,12 @@ class StudentReportController extends Controller
     {
         $batchId = $request->input('batch_id');
         $courseId = $request->input('course_id');
+        $mentorId = $request->input('mentor_id');
         $search = $request->input('search');
         $isInternship = $request->has('is_internship') && $request->input('is_internship') === '1';
 
         $query = Student::query()
-            ->with(['batch.course'])
+            ->with(['batch.course', 'mentor'])
             ->where('status', '!=', 'dropout');
 
         if ($batchId) {
@@ -31,6 +33,14 @@ class StudentReportController extends Controller
             $query->whereHas('batch', function($q) use ($courseId) {
                 $q->where('course_id', $courseId);
             });
+        }
+
+        if ($mentorId) {
+            if ($mentorId === 'unassigned') {
+                $query->whereNull('mentor_id');
+            } else {
+                $query->where('mentor_id', $mentorId);
+            }
         }
 
         if ($isInternship) {
@@ -65,9 +75,10 @@ class StudentReportController extends Controller
         $batches = Batch::when($request->course_id, function($q) use ($request) {
             return $q->where('course_id', $request->course_id);
         })->where('status', 'active')->orderBy('name')->get();
+        $mentors = User::where('status', 'active')->orderBy('name')->get();
 
         return view('admin.reports.students.index', compact(
-            'paginatedResults', 'courses', 'batches'
+            'paginatedResults', 'courses', 'batches', 'mentors'
         ));
     }
 
@@ -99,6 +110,7 @@ class StudentReportController extends Controller
                 'Village/Address', 
                 'Course', 
                 'Batch', 
+                'Mentor',
                 'Internship',
                 'Total Fee', 
                 'Paid Fee', 
@@ -125,6 +137,7 @@ class StudentReportController extends Controller
                     $student->village,
                     $student->course_name,
                     $student->batch_name,
+                    $student->mentor ? $student->mentor->name : 'Unassigned',
                     ($student->batch && $student->batch->is_on_internship) ? 'Yes' : 'No',
                     $financials['total_fees'],
                     $financials['total_paid'],
