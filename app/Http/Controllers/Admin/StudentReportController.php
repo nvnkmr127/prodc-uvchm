@@ -74,9 +74,17 @@ class StudentReportController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = $request->input('per_page', 25);
+        $perPageInput = $request->input('per_page', 25);
         $query = $this->getBaseQuery($request);
-        
+
+        if ($perPageInput === 'all' || $perPageInput === '-1') {
+            $totalCount = (clone $query)->count();
+            $perPage = max($totalCount, 1);
+        } else {
+            $perPage = (int) $perPageInput;
+            if ($perPage <= 0) $perPage = 25;
+        }
+
         $paginatedResults = $query->latest()->paginate($perPage)->appends($request->all());
         
         // Dropdown Data

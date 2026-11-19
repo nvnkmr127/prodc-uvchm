@@ -132,7 +132,16 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3 mb-3">
+                    <div class="col-md-2 mb-3">
+                        <label class="small text-muted font-weight-bold">Rows per Page</label>
+                        <select name="per_page" class="form-control" onchange="this.form.submit()">
+                            @foreach([10, 25, 50, 100, 250, 500] as $size)
+                                <option value="{{ $size }}" {{ request('per_page', 25) == $size ? 'selected' : '' }}>{{ $size }} rows</option>
+                            @endforeach
+                            <option value="all" {{ request('per_page') === 'all' ? 'selected' : '' }}>All Students</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
                         <label class="small text-muted font-weight-bold">Internship Only</label>
                         <div class="custom-control custom-switch mt-2">
                             <input type="checkbox" name="is_internship" value="1" class="custom-control-input" id="internshipToggle" {{ request('is_internship') ? 'checked' : '' }} onchange="this.form.submit()">
@@ -294,8 +303,24 @@
                 </table>
             </div>
         </div>
-        <div class="card-footer bg-white border-0 py-4 d-flex justify-content-center d-print-none">
-            {{ $paginatedResults->links() }}
+        <div class="card-footer bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center d-print-none">
+            <div class="d-flex align-items-center mb-2 mb-md-0">
+                <span class="small text-muted mr-2 font-weight-bold">Rows per page:</span>
+                <select class="form-control form-control-sm" style="width: auto;" onchange="const u = new URL(window.location.href); u.searchParams.set('per_page', this.value); u.searchParams.delete('page'); window.location.href = u.toString();">
+                    @foreach([10, 25, 50, 100, 250, 500] as $size)
+                        <option value="{{ $size }}" {{ request('per_page', 25) == $size ? 'selected' : '' }}>{{ $size }}</option>
+                    @endforeach
+                    <option value="all" {{ request('per_page') === 'all' ? 'selected' : '' }}>All Students</option>
+                </select>
+                @if(request('per_page') !== 'all' && $paginatedResults->total() > $paginatedResults->count())
+                    <a href="{{ request()->fullUrlWithQuery(['per_page' => 'all', 'page' => null]) }}" class="btn btn-xs btn-outline-primary ml-2">
+                        <i class="fas fa-expand-arrows-alt mr-1"></i> Show All for Print
+                    </a>
+                @endif
+            </div>
+            <div>
+                {{ $paginatedResults->links() }}
+            </div>
         </div>
     </div>
 </div>
@@ -972,6 +997,25 @@
     // Global print trigger functions
     window.triggerPrint = function() {
         applyConfigToTable();
+        // Check if there are more records than currently loaded in the DOM table
+        const totalRecords = {{ (int) $paginatedResults->total() }};
+        const loadedRecords = {{ (int) $paginatedResults->count() }};
+        const isAllSelected = "{{ request('per_page') }}" === 'all';
+
+        if (!isAllSelected && totalRecords > loadedRecords) {
+            const confirmed = confirm(
+                `Only ${loadedRecords} of ${totalRecords} students are currently visible on this page. Printing now will only print these ${loadedRecords} records.\n\nClick "OK" to switch to "All Students" and load all ${totalRecords} records for a complete print, or "Cancel" to print only the current page.`
+            );
+            if (confirmed) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('per_page', 'all');
+                url.searchParams.delete('page');
+                url.searchParams.set('auto_print', '1');
+                window.location.href = url.toString();
+                return;
+            }
+        }
+
         window.print();
     };
 
@@ -1009,6 +1053,16 @@
     renderColumnList();
     setupFormListeners();
     applyConfigToTable();
+
+    // Auto-trigger print if redirected with all students
+    if (new URLSearchParams(window.location.search).get('auto_print') === '1') {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('auto_print');
+        window.history.replaceState({}, '', cleanUrl.toString());
+        setTimeout(() => {
+            window.print();
+        }, 500);
+    }
 })();
 </script>
 @endpush
