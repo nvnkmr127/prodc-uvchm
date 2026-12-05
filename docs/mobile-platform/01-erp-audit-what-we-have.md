@@ -67,12 +67,15 @@ This audit is based on the existing `uvchm-college-app` Laravel 11 codebase (`co
 | **Paid Learning Centre** | `learning_courses`, `learning_modules`, `learning_lessons` (video HLS + audio + encrypted textbook PDF), `learning_enrollments` (manual admin unlock), `learning_progress`, `student_certificates` |
 | **ATS Resume Builder** | `student_resumes` (JSON profile + OpenRouter AI polished bullets + selected template 1–15 + R2 PDF path) |
 | **Placement Cell & OJT** | `placement_opportunities`, `placement_applications`, `ojt_logbooks` (6-month Industrial Training logbook). Keep using existing `students.placement_*` columns for final placement status |
+| **AI Interview Coach & Quizzes** (Phase 7) | `lesson_transcripts`, `lesson_questions` (faculty-approved bank), `quiz_attempts`, `quiz_attempt_answers`, `interview_sessions`, `interview_turns` — see [05](./05-api-auth-and-data-model.md#4-new-tables--key-columns) |
+| **Telugu Subtitles & Dubbed Audio** (Phase 8) | `lesson_media_tracks` (Telugu audio + subtitle tracks per lesson); `lesson_transcripts` gains a `language` + timed `segments` — see [05](./05-api-auth-and-data-model.md#4-new-tables--key-columns) |
 | **Alumni Network** | `alumni_achievements`; extend existing `students.current_employer` / `job_title` rather than a separate `alumni_profiles` copy |
 | **App Config** | `app_configs` (`min_version`, `maintenance_mode`, attendance threshold). Reuse `Attendance/NotificationLog` / `PaymentReminderLog` for WhatsApp delivery logging instead of a new `whatsapp_logs` table |
 
 ### Missing Frontend
 * Complete **React.js + TypeScript + Tailwind** web/PWA portal (Student, Faculty, Admin, Placement, Alumni, Parent views).
 * **Capacitor Android wrapper** for Google Play Store distribution with `FLAG_SECURE`, encrypted media players, and offline caching.
+* **Staff app** (faculty + administration): an Expo (React Native) app, built like the Ridhzo app, covering every web admin service plus call logs, which needs `/api/v1/staff/` endpoints for all 85 admin controllers. Most admin business logic sits inside controllers today (~33,000 lines), so it must be moved into services first — see [07](./07-staff-app.md#the-rule-move-logic-out-of-controllers-before-exposing-it).
 
 ---
 

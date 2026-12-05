@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UVCHM Digital Campus — Management Presentation</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1d2433; }
+  .slide { width: 297mm; height: 210mm; padding: 16mm 20mm 14mm; page-break-after: always; position: relative; overflow: hidden; }
+  .slide:last-child { page-break-after: auto; }
+  h1 { font-size: 34pt; margin: 0 0 6mm; color: #0f3d62; }
+  h2 { font-size: 24pt; margin: 0 0 3mm; color: #0f3d62; }
+  .lead { font-size: 14pt; color: #4a5568; margin: 0 0 7mm; }
+  p, li, td, th { font-size: 12.5pt; line-height: 1.45; }
+  ul { margin: 0; padding-left: 6mm; }
+  li { margin-bottom: 2mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; background: #eaf1f8; color: #0f3d62; padding: 2.5mm 3mm; }
+  td { padding: 2.2mm 3mm; border-bottom: 1px solid #dde3ea; vertical-align: top; }
+  .foot { position: absolute; bottom: 8mm; left: 20mm; right: 20mm; font-size: 9pt; color: #8a94a6; display: flex; justify-content: space-between; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4mm; }
+  .card { border: 1px solid #d5dde7; border-radius: 3mm; padding: 4mm 5mm; }
+  .card h3 { margin: 0 0 2mm; font-size: 13.5pt; color: #0f3d62; }
+  .card p { margin: 0; font-size: 11pt; color: #4a5568; }
+  .big { font-size: 30pt; font-weight: 700; color: #0f3d62; margin: 0; }
+  .muted { color: #6b7385; }
+  .tag { display: inline-block; padding: 0.5mm 2.5mm; border-radius: 2mm; font-size: 10pt; font-weight: 600; }
+  .ok { background: #e3f4e6; color: #1d6b32; }
+  .new { background: #fff2dc; color: #8a5a00; }
+  .warn { background: #fde8e8; color: #9b2c2c; }
+  .cover { background: #0f3d62; color: #fff; display: flex; flex-direction: column; justify-content: center; }
+  .cover h1 { color: #fff; font-size: 40pt; }
+  .cover .lead { color: #cfe0ef; font-size: 17pt; }
+  .tl { position: relative; margin-top: 8mm; }
+  .tl-row { display: flex; align-items: center; height: 14mm; }
+  .tl-label { width: 60mm; font-weight: 600; }
+  .tl-track { flex: 1; position: relative; height: 10mm; }
+  .bar { position: absolute; top: 0; height: 10mm; border-radius: 2mm; font-size: 10.5pt; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  .bar.p { background: #d8e7f5; color: #0f3d62; border: 1px solid #9fbfdd; }
+  .bar.b { border: 1.5px dashed #9aa5b5; color: #6b7385; }
+  .weeks { display: flex; margin-left: 60mm; font-size: 9.5pt; color: #8a94a6; }
+  .weeks span { flex: 1; text-align: center; }
+  .check li { list-style: none; margin-left: -6mm; }
+  .check li::before { content: "☐  "; color: #0f3d62; }
+</style>
+</head>
+<body>
+
+<!-- 1 Cover -->
+<section class="slide cover">
+  <h1>UVCHM Digital Campus</h1>
+  <p class="lead">Student App, Staff App, Parent Access, Learning Centre &amp; Placement Platform<br>Built on our existing college ERP</p>
+  <p style="font-size:13pt;color:#cfe0ef;margin-top:14mm">Management Presentation · December 2026</p>
+</section>
+
+<!-- 2 Summary -->
+<section class="slide">
+  <h2>In one minute</h2>
+  <p class="lead">A student app and website for students, parents and alumni, plus a staff app for faculty and office, all connected to the ERP we already run.</p>
+  <div class="grid2">
+    <div>
+      <div class="card" style="margin-bottom:5mm"><p class="muted">One-time build cost</p><p class="big">₹2.8L – ₹4.8L</p><p>Student app: 12–16 weeks (+2 weeks buffer)</p><p class="muted" style="margin-top:2mm">Staff app: separate budget, ₹4.8L – ₹8.5L (slide 9)</p></div>
+      <div class="card"><p class="muted">Extra running cost per month</p><p class="big">₹0 – ₹1,500</p><p>For 200–300 students, on our current hosting</p></div>
+    </div>
+    <div>
+      <ul>
+        <li><b>No new ERP.</b> Student records, fees and attendance stay where they are today.</li>
+        <li><b>Parents see attendance and fees</b> on their phone, with WhatsApp alerts.</li>
+        <li><b>New income:</b> paid video, audio and textbook courses, for our students and for outside learners.</li>
+        <li><b>Placement help:</b> resume builder, job and internship listings, mock interviews.</li>
+        <li><b>Staff app:</b> faculty and office do all ERP work from their phones; calls with students and parents are logged automatically.</li>
+        <li><b>We need 9 decisions from management</b> (slide 11). Six are needed before work starts.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>2</span></div>
+</section>
+
+<!-- 3 Reuse vs build -->
+<section class="slide">
+  <h2>We build on what we already have</h2>
+  <p class="lead">Most of the core records already exist in our ERP. The new work is the app and new features.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3><span class="tag ok">Already in our ERP</span></h3>
+      <ul>
+        <li>Student records, admissions, courses, batches</li>
+        <li>Biometric attendance (ETimeOffice)</li>
+        <li>Fees, payments, receipts, reminders</li>
+        <li>WhatsApp payment reminders</li>
+        <li>Student portal (web), placement portal</li>
+        <li>ID card and certificate templates</li>
+        <li>Mentor groups, holidays, leave</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="tag new">New to build</span></h3>
+      <ul>
+        <li>Android app (Google Play) + new website</li>
+        <li>Parent login with WhatsApp OTP</li>
+        <li>Paid Learning Centre (video, audio, textbooks)</li>
+        <li>Faculty daily updates feed</li>
+        <li>Resume builder, job listings, OJT logbook</li>
+        <li>Alumni directory</li>
+        <li>Push notifications to phones</li>
+        <li>Staff app for faculty &amp; office, with call logs</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>3</span></div>
+</section>
+
+<!-- 4 Modules -->
+<section class="slide">
+  <h2>What the platform does: 10 modules</h2>
+  <p class="lead">Each module is useful on its own and goes live in phases.</p>
+  <div class="grid5">
+    <div class="card"><h3>1 · Student &amp; ID</h3><p>Profile, document uploads, QR digital ID card</p></div>
+    <div class="card"><h3>2 · Academics</h3><p>Syllabus, timetable, faculty daily updates, marks</p></div>
+    <div class="card"><h3>3 · Attendance</h3><p>Biometric sync, shortage alerts to parents on WhatsApp</p></div>
+    <div class="card"><h3>4 · Fees</h3><p>Dues, receipts, reminders. Payment stays at office</p></div>
+    <div class="card"><h3>5 · Mentoring</h3><p>Book sessions with chefs, F&amp;B and front office experts</p></div>
+    <div class="card"><h3>6 · Learning Centre</h3><p>Paid video, audio, textbook courses with certificates</p></div>
+    <div class="card"><h3>7 · Placement</h3><p>Resume builder, jobs in India and abroad, OJT logbook</p></div>
+    <div class="card"><h3>8 · Alumni</h3><p>Directory by batch, hotel, country; referrals</p></div>
+    <div class="card"><h3>9 · Communication</h3><p>WhatsApp for parents, free push for students</p></div>
+    <div class="card"><h3>10 · Admin</h3><p>Management reports, kit tracking, backups</p></div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>4</span></div>
+</section>
+
+<!-- 5 Users -->
+<section class="slide">
+  <h2>Who uses it</h2>
+  <p class="lead">Every person sees only what their role allows.</p>
+  <table>
+    <tr><th style="width:22%">User</th><th style="width:20%">Where</th><th>What they see</th></tr>
+    <tr><td><b>Student</b></td><td>Android app + website</td><td>Attendance, fees, timetable, updates, courses, resume, jobs</td></tr>
+    <tr><td><b>Parent</b></td><td>Android app + website</td><td>Child's attendance, fees, daily updates. Switch between siblings</td></tr>
+    <tr><td><b>Faculty</b></td><td>Staff app + website</td><td>Mark attendance, post daily updates, mentoring slots, calls with parents</td></tr>
+    <tr><td><b>Online learner</b> <span class="tag new">new</span></td><td>Android app</td><td>Only the courses they paid for. Not a college student</td></tr>
+    <tr><td><b>Alumni</b></td><td>Android app + website</td><td>Directory, career updates, referrals</td></tr>
+    <tr><td><b>Principal / Management</b></td><td>Staff app + website</td><td>Reports: strength, attendance, fee collection, placements, call activity</td></tr>
+    <tr><td><b>Office, Accounts, Placement staff</b></td><td>Staff app + website (ERP)</td><td>Every ERP screen on the phone, plus course unlock, document review, call logs</td></tr>
+  </table>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>5</span></div>
+</section>
+
+<!-- Staff app -->
+<section class="slide">
+  <h2>Staff app: the ERP on every staff phone</h2>
+  <p class="lead">One app for faculty and office staff. Everything they do on the ERP website today, on their phone. The website stays too.</p>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>All ERP services:</b> admissions, students, attendance, fees, payroll, certificates, reports, settings</li>
+        <li><b>Each person sees only their role's screens</b>, as on the website today</li>
+        <li><b>Safe on a lost phone:</b> PIN or fingerprint to open, admin can sign it out remotely, backups stay website-only</li>
+        <li><b>Given to staff as an app file (APK)</b>, not on Play Store, so it can read call history</li>
+        <li><b>Separate track:</b> ~26 weeks alongside the student app, ₹4.8L – ₹8.5L</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Call logs with students &amp; parents <span class="tag ok">proven in Ridhzo</span></h3>
+      <ul>
+        <li>Every call with a student or parent is logged automatically: who, when, how long</li>
+        <li>Shown on the student's profile, with the staff note and next follow-up</li>
+        <li>Caller ID: <i>"Ravi Kumar's father · ₹12,000 due"</i> when a parent rings</li>
+        <li>Missed parent calls alert the staff member and the student's mentor</li>
+        <li>Call recordings attached on phones that record calls</li>
+      </ul>
+      <p style="margin-top:3mm"><span class="tag warn">Privacy</span> Only calls with college numbers leave the phone; personal calls never do. Staff sign a notice first.</p>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>6</span></div>
+</section>
+
+<!-- Learning centre -->
+<section class="slide">
+  <h2>Paid Learning Centre: how selling works</h2>
+  <p class="lead">No online payment in the first version. Payment happens at the office or by UPI, and the office unlocks the course.</p>
+  <div class="grid2">
+    <div>
+      <h3 style="color:#0f3d62;margin:0 0 3mm">Our students</h3>
+      <ul><li>Open a course, watch the first lesson free</li><li>Tap "Request course" → pay at office / UPI</li><li>Office unlocks it → certificate at 100%</li></ul>
+      <h3 style="color:#0f3d62;margin:6mm 0 3mm">Outside learners <span class="tag new">agreed</span></h3>
+      <ul><li>Find the course on our website, enquire on WhatsApp</li><li>Pay by UPI → office creates their account</li><li>Get only courses; "Online course" certificate</li></ul>
+    </div>
+    <div class="card">
+      <h3>Content protection: what to expect</h3>
+      <ul>
+        <li>Screenshots and screen recording are blocked in the app</li>
+        <li>Each video shows the student's name and ID as a watermark</li>
+        <li>One account works on one phone only</li>
+        <li>Textbooks cannot be downloaded or shared</li>
+      </ul>
+      <p style="margin-top:3mm"><span class="tag warn">Honest limit</span> This stops casual sharing. A determined person with a hacked phone or a second camera can still copy. The watermark lets us trace who leaked it.</p>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>7</span></div>
+</section>
+
+<!-- After launch -->
+<section class="slide">
+  <h2>After launch: two optional add-ons</h2>
+  <p class="lead">Built once the apps are live. Each has its own small budget and can be approved separately.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>AI interview coach &amp; quizzes <span class="tag new">Phase 7</span></h3>
+      <ul>
+        <li>Quizzes only on the videos each student has watched</li>
+        <li>AI mock interviews for hotel roles, mixing job and subject questions</li>
+        <li>Faculty approve every question before students see it</li>
+        <li>Scores feed the placement readiness score</li>
+      </ul>
+      <p style="margin-top:3mm" class="muted">~3 weeks · ₹50k – ₹90k · AI ₹500 – ₹1,000/month with a hard cap</p>
+    </div>
+    <div class="card">
+      <h3>Telugu subtitles &amp; voice <span class="tag new">Phase 8</span></h3>
+      <ul>
+        <li>Record each lesson once in English</li>
+        <li>Students switch to Telugu audio or subtitles in the player, like OTT apps</li>
+        <li>Faculty check every Telugu script before it goes live</li>
+        <li>Start with 3–5 popular courses, expand if students use it</li>
+      </ul>
+      <p style="margin-top:3mm" class="muted">~2 weeks · ₹40k – ₹70k · ₹10 – ₹500 per hour of video</p>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>8</span></div>
+</section>
+
+<!-- Budget -->
+<section class="slide">
+  <h2>Budget</h2>
+  <p class="lead">Student app one-time ₹2.8L – ₹4.8L. Running cost stays under ₹1,500 per month for our size.</p>
+  <div class="grid2">
+    <div>
+      <table>
+        <tr><th>One-time</th><th>Cost</th></tr>
+        <tr><td>ERP extensions (APIs, logins, WhatsApp, AI)</td><td>₹60,000 – ₹1,00,000<br><span class="muted">₹0 if our ERP developer does it</span></td></tr>
+        <tr><td>Android app + website (all 10 modules)</td><td>₹2,20,000 – ₹3,80,000</td></tr>
+        <tr><td>Google Play account</td><td>₹2,100</td></tr>
+        <tr><td><b>Total (student app)</b></td><td><b>₹2.8L – ₹4.8L</b></td></tr>
+        <tr><th>Separate budgets</th><th></th></tr>
+        <tr><td>Staff app, incl. call logs</td><td>₹4.8L – ₹8.5L</td></tr>
+        <tr><td>Phase 7 AI · Phase 8 Telugu</td><td>₹50k – ₹90k · ₹40k – ₹70k</td></tr>
+      </table>
+    </div>
+    <div>
+      <table>
+        <tr><th>Monthly</th><th>Cost</th></tr>
+        <tr><td>Hosting</td><td>Current plan</td></tr>
+        <tr><td>Video &amp; file storage (Cloudflare R2)</td><td>₹0 – ₹1,500</td></tr>
+        <tr><td>Phone notifications, AI (free tiers)</td><td>₹0</td></tr>
+        <tr><td>WhatsApp messages</td><td>Current Meta charges</td></tr>
+      </table>
+      <p class="muted" style="margin-top:4mm;font-size:11pt"><b>Not yet included:</b> Watxio plan (if we switch), paid AI backup (~₹500/mo), SMS backup for OTP, staff time to prepare videos (~30 min per hour of video).</p>
+    </div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>9</span></div>
+</section>
+
+<!-- Timeline -->
+<section class="slide">
+  <h2>Timeline: live in 16 weeks, in six steps</h2>
+  <p class="lead">Each phase goes live and is tested before the next starts. Two extra weeks are kept for Play Store review. The staff app runs alongside.</p>
+  <div class="weeks"><span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span><span>W7</span><span>W8</span><span>W9</span><span>W10</span><span>W11</span><span>W12</span><span>W13</span><span>W14</span><span>W15</span><span>W16</span><span>W17</span><span>W18</span></div>
+  <div class="tl">
+    <div class="tl-row"><div class="tl-label">1 · Foundation &amp; login</div><div class="tl-track"><div class="bar p" style="left:0;width:16.66%">W1–3</div></div></div>
+    <div class="tl-row"><div class="tl-label">2 · Attendance, fees, parents</div><div class="tl-track"><div class="bar p" style="left:16.66%;width:16.66%">W4–6</div></div></div>
+    <div class="tl-row"><div class="tl-label">3 · Academics &amp; mentoring</div><div class="tl-track"><div class="bar p" style="left:33.33%;width:16.66%">W7–9</div></div></div>
+    <div class="tl-row"><div class="tl-label">4 · Placement &amp; resume</div><div class="tl-track"><div class="bar p" style="left:50%;width:11.11%">W10–11</div></div></div>
+    <div class="tl-row"><div class="tl-label">5 · Learning Centre</div><div class="tl-track"><div class="bar p" style="left:61.11%;width:16.66%">W12–14</div></div></div>
+    <div class="tl-row"><div class="tl-label">6 · Alumni &amp; launch</div><div class="tl-track"><div class="bar p" style="left:77.77%;width:11.11%">W15–16</div></div></div>
+    <div class="tl-row"><div class="tl-label muted">Buffer</div><div class="tl-track"><div class="bar b" style="left:88.88%;width:11.11%">W17–18</div></div></div>
+    <div class="tl-row"><div class="tl-label">Staff app (parallel)</div><div class="tl-track"><div class="bar p" style="left:0;width:100%;background:#fff2dc;border-color:#e3c27a;color:#8a5a00">W1 → W26: faculty first, then admissions &amp; call logs, fees, the rest</div></div></div>
+  </div>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>10</span></div>
+</section>
+
+<!-- Decisions -->
+<section class="slide">
+  <h2>Decisions we need from management</h2>
+  <p class="lead">1–6 are needed before work starts; 7–9 before those parts begin.</p>
+  <table style="font-size:11pt">
+    <tr><th style="width:4%">#</th><th style="width:30%">Question</th><th>Options</th></tr>
+    <tr><td>1</td><td>How do students log in?</td><td>Enrollment number + mobile (as today), add WhatsApp OTP, or password</td></tr>
+    <tr><td>2</td><td>How do parents log in?</td><td>Own login by mobile OTP with sibling switch <span class="tag ok">recommended</span>, or shared view</td></tr>
+    <tr><td>3</td><td>Course pricing</td><td>Per course, yearly subscription (e.g. ₹30,000), or bundles. Price for outside learners?</td></tr>
+    <tr><td>4</td><td>Faculty mentoring</td><td>Free for students, or paid sessions</td></tr>
+    <tr><td>5</td><td>Alumni sign-up</td><td>Automatic for our graduates, or office approval</td></tr>
+    <tr><td>6</td><td>WhatsApp provider</td><td>Keep current Meta WhatsApp, or move to Watxio (extra plan cost)</td></tr>
+    <tr><td>7</td><td>AI interview budget</td><td>Monthly AI cap (recommend ₹1,000) and 4 interviews per student per month</td></tr>
+    <tr><td>8</td><td>Telugu voice</td><td>Standard AI voice <span class="tag ok">recommended</span>, faculty's own voice (needs consent), or voice artist</td></tr>
+    <tr><td>9</td><td>Staff app &amp; call logs</td><td>Approve the staff notice; add "calls may be recorded" to the admission form; keep recordings 6 months; OTP for finance/admin roles; second app developer</td></tr>
+  </table>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>11</span></div>
+</section>
+
+<!-- Risks -->
+<section class="slide">
+  <h2>Risks and how we handle them</h2>
+  <p class="lead">None of these stop the project. Each has a plan.</p>
+  <table style="font-size:11pt">
+    <tr><th style="width:32%">Risk</th><th>What we do</th></tr>
+    <tr><td>Google Play rules on selling courses outside Play payments</td><td>Check current policy before the Learning Centre launches; sell via office/website if needed</td></tr>
+    <tr><td>Paid videos get copied</td><td>Watermark with student name and ID; one phone per account; upgrade protection if leaks happen</td></tr>
+    <tr><td>Our hosting can't run background jobs (WhatsApp, alerts)</td><td>Check in week 1; small server upgrade (~₹600–1,000/mo) only if needed</td></tr>
+    <tr><td>WhatsApp message templates delayed by Meta</td><td>Submit 2 weeks early; push notifications as backup</td></tr>
+    <tr><td>Student data privacy law (DPDP Act)</td><td>Privacy notice, parent consent for under-18s, delete-on-request</td></tr>
+    <tr><td>Today a parent can log into the student portal as the student</td><td>New app gives parents their own login; fix the old portal too</td></tr>
+    <tr><td>Staff app is large (every ERP screen)</td><td>Second developer; busiest screens first; website keeps working if a part is late</td></tr>
+    <tr><td>Staff privacy and call recordings</td><td>Only college calls leave the phone; signed staff notice; few people can play recordings; deleted after 6 months</td></tr>
+  </table>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>12</span></div>
+</section>
+
+<!-- Next steps -->
+<section class="slide">
+  <h2>Next steps</h2>
+  <p class="lead">With approval this week, design starts next week and Phase 1 follows.</p>
+  <ul class="check">
+    <li>Management confirms decisions 1–6 and the budget range; 7–9 when those parts start</li>
+    <li>Check our hosting supports background jobs (1 day)</li>
+    <li>Share UVCHM logo, colours and brand files with the designer</li>
+    <li>Submit WhatsApp message templates to Meta</li>
+    <li>Staff app: collect signed call-log notices; add "calls may be recorded" to the admission form</li>
+    <li>Kick off design and Phase 1 development</li>
+    <li>Review progress with management at the end of every phase</li>
+  </ul>
+  <div class="foot"><span>UVCHM Digital Campus</span><span>13</span></div>
+</section>
+
+</body>
+</html>
