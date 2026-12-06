@@ -3,14 +3,19 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DeviceToken;
 use App\Models\User;
+use App\Services\NotificationService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
 class UserController extends Controller
@@ -122,8 +127,48 @@ class UserController extends Controller
     public function show(User $user)
     {
         $user->load(['roles.permissions', 'student']);
+        $staffDevices = DeviceToken::query()
+            ->where('tokenable_type', User::class)
+            ->where('tokenable_id', $user->id)
+            ->where('app', 'staff')
+            ->orderByDesc('last_seen_at')
+            ->get();
 
-        return view('admin.users.show', compact('user'));
+        return view('admin.users.show', compact('user', 'staffDevices'));
+    }
+
+    public function revokeDevice(User $user, DeviceToken $device)
+    {
+        if ($device->tokenable_type !== User::class || (int) $device->tokenable_id !== (int) $user->id || $device->app !== 'staff') {
+            abort(404);
+        }
+
+        if ($device->token_id) {
+            PersonalAccessToken::where('id', $device->token_id)->delete();
+        }
+
+        $device->update([
+            'revoked_at' => now(),
+            'token_id' => null,
+            'fcm_token' => null,
+        ]);
+
+        activity()
+            ->causedBy(Auth::user())
+            ->performedOn($user)
+            ->withProperties(['device_id' => $device->device_id, 'device_name' => $device->device_name])
+            ->log('Signed out staff device');
+
+        app(NotificationService::class)->notify(
+            $user,
+            'device_signed_out',
+            'Device signed out',
+            "Your device ({$device->device_name}) was signed out by an administrator.",
+            ['device_id' => $device->device_id],
+            'alerts'
+        );
+
+        return back()->with('success', 'Device signed out.');
     }
 
     /**
@@ -276,7 +321,7 @@ class UserController extends Controller
                 $user->syncRoles($roleIds);
 
                 // Clear Spatie permission cache to ensure roles/permissions refresh immediately
-                app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+                app()->make(PermissionRegistrar::class)->forgetCachedPermissions();
             } else {
                 // Remove all roles if none selected (only if user has permission)
                 if ($currentUser->hasRole('super-admin') || $currentUser->can('manage users')) {
@@ -289,7 +334,7 @@ class UserController extends Controller
                     $user->syncRoles([]);
 
                     // Clear Spatie permission cache
-                    app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+                    app()->make(PermissionRegistrar::class)->forgetCachedPermissions();
                 }
             }
 
@@ -347,7 +392,7 @@ class UserController extends Controller
             $user->delete();
 
             // Clear Spatie permission cache
-            app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+            app()->make(PermissionRegistrar::class)->forgetCachedPermissions();
 
             DB::commit();
 
@@ -479,7 +524,7 @@ class UserController extends Controller
             DB::beginTransaction();
 
             foreach ($users as $user) {
-                /** @var \App\Models\User $user */
+                /** @var User $user */
                 // Skip current user for certain actions
                 if ($user->id === $currentUserId) {
                     if (in_array($request->action, ['deactivate', 'delete'])) {
@@ -549,7 +594,7 @@ class UserController extends Controller
             }
 
             // Clear Spatie permission cache after bulk updates
-            app()->make(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+            app()->make(PermissionRegistrar::class)->forgetCachedPermissions();
 
             DB::commit();
 
@@ -646,5 +691,13 @@ class UserController extends Controller
         return response($csvData)
             ->header('Content-Type', 'text/csv')
             ->header('Content-Disposition', 'attachment; filename="users_export_'.date('Y-m-d_H-i-s').'.csv"');
+    }
+
+    public function toggleCallSync(User $user): RedirectResponse
+    {
+        $enabled = ! (bool) ($user->getAttribute('call_sync_enabled') ?? true);
+        $user->forceFill(['call_sync_enabled' => $enabled])->save();
+
+        return redirect()->back()->with('success', 'Call sync '.($enabled ? 'enabled' : 'disabled')." for {$user->name}.");
     }
 }

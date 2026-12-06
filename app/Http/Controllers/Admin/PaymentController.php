@@ -10,9 +10,10 @@ use App\Models\Payment;               // ✅ CORRECT: Model namespace
 use App\Models\Student;               // ✅ CORRECT: Model namespace
 // ✅ CORRECT: Model namespace
 use App\Services\ComponentPaymentService;
+use App\Services\Push\StudentParentAlertService;
 use Illuminate\Http\Request;
 
- // ✅ CORRECT: Service namespace
+// ✅ CORRECT: Service namespace
 
 // ❌ REMOVE any incorrect imports like:
 // use App\Http\Controllers\Admin\ComponentPaymentItem; // ❌ WRONG NAMESPACE
@@ -74,6 +75,11 @@ class PaymentController extends Controller
             );
 
             if ($result['success']) {
+                app(StudentParentAlertService::class)->paymentRecorded(
+                    $student,
+                    isset($result['receipt_number']) ? (string) $result['receipt_number'] : null
+                );
+
                 return redirect()
                     ->route('admin.students.show', $student->id)
                     ->with('success', $result['message']);

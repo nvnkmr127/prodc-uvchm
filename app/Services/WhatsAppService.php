@@ -72,6 +72,45 @@ class WhatsAppService
         }
     }
 
+    /**
+     * Send an OTP code via WhatsApp.
+     */
+    public function sendOtp(string $phoneNumber, string $code): bool
+    {
+        if (! $this->apiUrl || ! $this->apiToken) {
+            return false;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer '.$this->apiToken,
+                'Content-Type' => 'application/json',
+            ])->post($this->apiUrl.'/messages', [
+                'messaging_product' => 'whatsapp',
+                'to' => $this->formatPhoneNumber($phoneNumber),
+                'type' => 'template',
+                'template' => [
+                    'name' => 'otp_verification',
+                    'language' => ['code' => 'en'],
+                    'components' => [
+                        [
+                            'type' => 'body',
+                            'parameters' => [
+                                ['type' => 'text', 'text' => $code],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+            return $response->successful();
+        } catch (\Exception $e) {
+            Log::error('WhatsApp OTP send failed', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
     private function formatPhoneNumber(string $phone): string
     {
         // Remove all non-numeric characters

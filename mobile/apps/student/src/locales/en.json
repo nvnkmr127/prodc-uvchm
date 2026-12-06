@@ -1,0 +1,212 @@
+{
+  "appName": "UVCHM Student",
+  "tabs": {
+    "home": "Home",
+    "attendance": "Attendance",
+    "fees": "Fees",
+    "learn": "Learn",
+    "more": "More"
+  },
+  "auth": {
+    "studentTab": "Student",
+    "parentTab": "Parent",
+    "enrollmentNumber": "Enrollment Number",
+    "mobile": "Mobile Number",
+    "otp": "6-Digit OTP",
+    "requestOtp": "Send OTP",
+    "verifyOtp": "Verify & Sign In",
+    "changeDetails": "Edit details",
+    "signOut": "Sign Out"
+  },
+  "gates": {
+    "maintenanceTitle": "Scheduled Maintenance",
+    "maintenanceBody": "UVCHM Student is temporarily unavailable while we perform updates. Please try again shortly.",
+    "updateTitle": "Update Required",
+    "updateBody": "Please update UVCHM Student from Google Play to continue.",
+    "updateAction": "Update App"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "comingSoon": "Details for this section will appear here.",
+    "readinessTitle": "Placement Readiness",
+    "readinessScore": "{{score}}%"
+  },
+  "more": {
+    "language": "Language",
+    "english": "English",
+    "telugu": "తెలుగు",
+    "notificationSettings": "Notification Settings",
+    "profileAndId": "Profile & ID Card",
+    "documents": "Documents Vault",
+    "timetable": "Timetable",
+    "academics": "Syllabus & Marks",
+    "facultyDirectory": "Faculty Directory",
+    "dailyUpdates": "Daily Updates",
+    "mentoring": "Mentoring",
+    "ojt": "OJT Logbook",
+    "placements": "Placements",
+    "resume": "ATS Resume Builder",
+    "certificates": "Certificates",
+    "alumni": "Alumni Network"
+  },
+  "timetable": {
+    "title": "Weekly Timetable",
+    "empty": "No classes scheduled for this week."
+  },
+  "documents": {
+    "title": "Documents Vault",
+    "upload": "Upload Document",
+    "uploaded": "Document uploaded for verification.",
+    "uploadFailed": "Upload failed.",
+    "view": "View"
+  },
+  "profile": {
+    "idCardTitle": "Digital ID Card",
+    "loadingIdCard": "Loading ID card...",
+    "requestChange": "Request Address Update",
+    "addressPlaceholder": "Enter your new address (min 10 characters)",
+    "submitRequest": "Submit Request",
+    "requestSubmitted": "Request submitted for admin approval.",
+    "requestFailed": "Could not submit request."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet.",
+    "settingsTitle": "Notification Preferences",
+    "categories": {
+      "classes": "Classes & Daily Updates",
+      "learning": "Learning Reminders",
+      "placements": "Placements",
+      "announcements": "Announcements"
+    }
+  },
+  "attendance": {
+    "counts": "Present: {{present}} · Absent: {{absent}} · Total: {{total}}"
+  },
+  "fees": {
+    "total": "Total Fee",
+    "paid": "Paid",
+    "pending": "Pending",
+    "concession": "Concession",
+    "installments": "Fee Components",
+    "payments": "Payment History"
+  },
+  "parent": {
+    "switchChild": "Student:"
+  },
+  "academics": {
+    "title": "Syllabus & Internal Marks",
+    "syllabusTab": "Syllabus",
+    "marksTab": "Internal Marks",
+    "progress": "{{completed}} / {{total}} units ({{percent}}%)",
+    "theory": "Theory",
+    "practical": "Practical",
+    "overall": "Overall",
+    "completed": "Completed",
+    "pending": "Pending",
+    "emptySyllabus": "No syllabus items added yet.",
+    "emptyMarks": "No internal marks recorded yet.",
+    "hours": "{{count}} hrs"
+  },
+  "faculty": {
+    "title": "Faculty Directory",
+    "searchPlaceholder": "Search faculty or department...",
+    "allDepartments": "All departments",
+    "available": "Available",
+    "unavailable": "Busy",
+    "empty": "No faculty members found."
+  },
+  "dailyUpdates": {
+    "title": "Daily Updates",
+    "empty": "No daily updates for your batch yet.",
+    "unread": "New",
+    "read": "Read",
+    "markRead": "Mark as read",
+    "openAttachment": "Open {{name}}"
+  },
+  "mentoring": {
+    "title": "Mentoring",
+    "mentorsTab": "Mentors & Slots",
+    "bookingsTab": "My Bookings",
+    "availableSlots": "{{count}} upcoming slots",
+    "bookSlot": "Book",
+    "spotsLeft": "{{count}} left",
+    "topicPlaceholder": "Topic (optional)",
+    "noSlots": "No upcoming slots for this mentor.",
+    "noBookings": "No mentoring bookings yet.",
+    "submitFeedback": "Rate (1–5)",
+    "feedbackSent": "Rated {{rating}}/5"
+  },
+  "ojt": {
+    "title": "OJT Logbook",
+    "hotel": "Hotel / Property",
+    "department": "Department",
+    "date": "Date",
+    "activities": "Activities / Tasks",
+    "addLog": "Add OJT Entry",
+    "uploadPhoto": "Upload Sign-off Photo",
+    "photoUploaded": "Sign-off attached",
+    "approved": "Approved",
+    "pending": "Pending approval",
+    "empty": "No OJT log entries yet."
+  },
+  "placements": {
+    "title": "Placements",
+    "opportunitiesTab": "Opportunities",
+    "applicationsTab": "My Applications",
+    "apply": "Apply Now",
+    "applied": "Applied ({{status}})",
+    "ineligible": "Not eligible",
+    "deadline": "Deadline: {{date}}",
+    "downloadOffer": "View Offer Letter",
+    "emptyOpportunities": "No open placement opportunities.",
+    "emptyApplications": "No placement applications yet."
+  },
+  "resume": {
+    "title": "ATS Resume Builder",
+    "headline": "Headline",
+    "skills": "Skills (comma separated)",
+    "template": "Template",
+    "save": "Save Profile",
+    "polishAi": "Polish Summary with AI",
+    "polished": "AI Summary Saved",
+    "renderPdf": "Generate & Open PDF"
+  },
+  "learn": {
+    "allCourses": "All Courses",
+    "progress": "Course Progress",
+    "requestCourse": "Request / Buy Course (₹{{price}})",
+    "requested": "Request Sent",
+    "freePreview": "Free preview",
+    "completed": "Completed",
+    "open": "Open",
+    "locked": "Locked",
+    "empty": "No courses published yet.",
+    "enrolled": "Enrolled",
+    "back": "Back",
+    "decrypting": "Decrypting textbook...",
+    "markCompleted": "Mark as Completed"
+  },
+  "certificates": {
+    "title": "Certificates",
+    "empty": "Complete a course to earn your certificate.",
+    "download": "View PDF",
+    "verifyCode": "Code: {{code}}"
+  },
+  "alumni": {
+    "title": "Alumni Network",
+    "updateCareer": "Update My Career",
+    "employer": "Current Employer",
+    "jobTitle": "Job Title",
+    "city": "City",
+    "country": "Country",
+    "saveCareer": "Save Career Info",
+    "savedNotice": "Saved. Pending admin approval to appear in directory.",
+    "achievementPlaceholder": "Add milestone or achievement...",
+    "addAchievement": "Add",
+    "filterBatch": "Filter by batch...",
+    "filterCountry": "Filter by country...",
+    "empty": "No approved alumni match your filter."
+  }
+}

@@ -2225,6 +2225,61 @@ class SettingController extends Controller
                     ],
                 ],
             ],
+            'mobile_apps' => [
+                'title' => 'Mobile Apps',
+                'icon' => 'fas fa-mobile-alt',
+                'description' => 'Version gates, maintenance mode, attendance threshold, and staff APK link',
+                'fields' => [
+                    'mobile_student_min_version' => [
+                        'label' => 'Student App Minimum Version',
+                        'type' => 'text',
+                        'placeholder' => '1.0.0',
+                        'help' => 'Users below this version are prompted to update',
+                        'default' => '1.0.0',
+                    ],
+                    'mobile_student_latest_version' => [
+                        'label' => 'Student App Latest Version',
+                        'type' => 'text',
+                        'placeholder' => '1.0.0',
+                        'help' => 'Latest published version of the Student app',
+                        'default' => '1.0.0',
+                    ],
+                    'mobile_staff_min_version' => [
+                        'label' => 'Staff App Minimum Version',
+                        'type' => 'text',
+                        'placeholder' => '1.0.0',
+                        'help' => 'Staff below this version are prompted to update',
+                        'default' => '1.0.0',
+                    ],
+                    'mobile_staff_latest_version' => [
+                        'label' => 'Staff App Latest Version',
+                        'type' => 'text',
+                        'placeholder' => '1.0.0',
+                        'help' => 'Latest published version of the Staff app',
+                        'default' => '1.0.0',
+                    ],
+                    'mobile_maintenance_mode' => [
+                        'label' => 'Mobile Maintenance Mode',
+                        'type' => 'toggle',
+                        'help' => 'Show maintenance screen in both mobile apps',
+                        'default' => '0',
+                    ],
+                    'attendance_threshold' => [
+                        'label' => 'Attendance Threshold (%)',
+                        'type' => 'number',
+                        'placeholder' => '75',
+                        'help' => 'Minimum attendance percentage required',
+                        'default' => '75',
+                    ],
+                    'staff_apk_url' => [
+                        'label' => 'Staff APK URL',
+                        'type' => 'text',
+                        'placeholder' => 'https://...',
+                        'help' => 'Download URL for the signed Staff APK',
+                        'default' => '',
+                    ],
+                ],
+            ],
         ];
     }
 

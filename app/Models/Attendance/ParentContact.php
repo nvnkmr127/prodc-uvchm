@@ -3,14 +3,17 @@
 namespace App\Models\Attendance;
 
 use App\Models\Student;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Crypt;
+use Laravel\Sanctum\HasApiTokens;
 
 class ParentContact extends Model
 {
-    use HasFactory;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'student_id',
@@ -18,6 +21,7 @@ class ParentContact extends Model
         'contact_name',
         'relationship',
         'primary_phone',
+        'primary_phone_hash',
         'secondary_phone',
         'email',
         'whatsapp_number',
@@ -46,6 +50,7 @@ class ParentContact extends Model
 
     protected $hidden = [
         'primary_phone',
+        'primary_phone_hash',
         'secondary_phone',
         'whatsapp_number',
     ];
@@ -110,12 +115,27 @@ class ParentContact extends Model
         return $this->primary_phone ? Crypt::encrypt($this->primary_phone) : null;
     }
 
+    public static function phoneHash(?string $phone): ?string
+    {
+        if ($phone === null) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+        if (strlen($digits) < 10) {
+            return null;
+        }
+
+        return hash_hmac('sha256', substr($digits, -10), (string) config('app.key'));
+    }
+
     /**
      * Set encrypted phone number
      */
     public function setPrimaryPhoneAttribute($value)
     {
         $this->attributes['primary_phone'] = $value ? Crypt::encrypt($value) : null;
+        $this->attributes['primary_phone_hash'] = self::phoneHash($value);
     }
 
     /**
@@ -268,7 +288,7 @@ class ParentContact extends Model
     /**
      * Get all contacts for a student with notification preferences
      */
-    public static function getNotificationContactsForStudent(int $studentId, ?string $notificationType = null): \Illuminate\Database\Eloquent\Collection
+    public static function getNotificationContactsForStudent(int $studentId, ?string $notificationType = null): Collection
     {
         $query = static::where('student_id', $studentId)
             ->active()

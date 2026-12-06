@@ -2,12 +2,36 @@
 
 namespace App\Providers;
 
+use App\Contracts\OtpSmsFallback;
+use App\Events\ReminderSent;
+use App\Events\StudentFeeCreated;
+use App\Events\StudentFeePaid;
+use App\Events\StudentStatusChanged;
+use App\Helpers\PaymentHelper;
+use App\Models\FeeCategory;
+use App\Models\Payment;
+use App\Models\PaymentReminder;
 use App\Models\StudentFee;
+use App\Observers\PaymentObserver;
+use App\Services\Attendance\AnalyticsService;
+use App\Services\Attendance\AttendanceService;
+use App\Services\Attendance\ValidationService;
+use App\Services\ComponentPaymentAnalyticsService;
+use App\Services\ComponentPaymentReminderService;
+use App\Services\ComponentPaymentService;
+use App\Services\DashboardDataService;
+use App\Services\DashboardService;
+use App\Services\NotificationService;
+use App\Services\SMSService;
+use App\Services\WhatsAppService;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Health\Checks\Checks\CacheCheck;
@@ -28,60 +52,62 @@ class AppServiceProvider extends ServiceProvider
 
         // Register ComponentPaymentService if it exists
         if (class_exists('\App\Services\ComponentPaymentService')) {
-            $this->app->singleton(\App\Services\ComponentPaymentService::class, function ($app) {
-                return new \App\Services\ComponentPaymentService;
+            $this->app->singleton(ComponentPaymentService::class, function ($app) {
+                return new ComponentPaymentService;
             });
         }
 
         // Register DashboardService if it exists
         if (class_exists('\App\Services\DashboardService')) {
-            $this->app->singleton(\App\Services\DashboardService::class, function ($app) {
-                return new \App\Services\DashboardService;
+            $this->app->singleton(DashboardService::class, function ($app) {
+                return new DashboardService;
             });
         }
 
         // Register DashboardDataService if it exists
         if (class_exists('\App\Services\DashboardDataService')) {
-            $this->app->singleton(\App\Services\DashboardDataService::class, function ($app) {
-                $componentPaymentService = $app->has(\App\Services\ComponentPaymentService::class)
-                    ? $app->make(\App\Services\ComponentPaymentService::class)
+            $this->app->singleton(DashboardDataService::class, function ($app) {
+                $componentPaymentService = $app->has(ComponentPaymentService::class)
+                    ? $app->make(ComponentPaymentService::class)
                     : null;
 
-                return new \App\Services\DashboardDataService($componentPaymentService);
+                return new DashboardDataService($componentPaymentService);
             });
         }
 
         // Register ComponentPaymentReminderService if it exists
         if (class_exists('\App\Services\ComponentPaymentReminderService')) {
-            $this->app->singleton(\App\Services\ComponentPaymentReminderService::class, function ($app) {
-                return new \App\Services\ComponentPaymentReminderService;
+            $this->app->singleton(ComponentPaymentReminderService::class, function ($app) {
+                return new ComponentPaymentReminderService;
             });
         }
 
         // Register ComponentPaymentAnalyticsService if it exists
         if (class_exists('\App\Services\ComponentPaymentAnalyticsService')) {
-            $this->app->singleton(\App\Services\ComponentPaymentAnalyticsService::class, function ($app) {
-                return new \App\Services\ComponentPaymentAnalyticsService;
+            $this->app->singleton(ComponentPaymentAnalyticsService::class, function ($app) {
+                return new ComponentPaymentAnalyticsService;
             });
         }
 
         // Register SMS and WhatsApp services if they exist
         if (class_exists('\App\Services\SMSService')) {
-            $this->app->singleton(\App\Services\SMSService::class, function ($app) {
-                return new \App\Services\SMSService;
+            $this->app->singleton(SMSService::class, function ($app) {
+                return new SMSService;
             });
+            $this->app->bind(OtpSmsFallback::class, SMSService::class);
+            $this->app->bind(OtpSmsFallback::class, SMSService::class);
         }
 
         if (class_exists('\App\Services\WhatsAppService')) {
-            $this->app->singleton(\App\Services\WhatsAppService::class, function ($app) {
-                return new \App\Services\WhatsAppService;
+            $this->app->singleton(WhatsAppService::class, function ($app) {
+                return new WhatsAppService;
             });
         }
 
         // Register helper if it exists
         if (class_exists('\App\Helpers\PaymentHelper')) {
             $this->app->singleton('payment.helper', function ($app) {
-                return new \App\Helpers\PaymentHelper;
+                return new PaymentHelper;
             });
         }
 
@@ -96,31 +122,31 @@ class AppServiceProvider extends ServiceProvider
         if (class_exists('\App\Services\Attendance\NotificationService')) {
             $this->app->singleton(\App\Services\Attendance\NotificationService::class, function ($app) {
                 return new \App\Services\Attendance\NotificationService(
-                    $app->make(\App\Services\NotificationService::class)
+                    $app->make(NotificationService::class)
                 );
             });
         }
 
         // Register ValidationService (no dependencies)
         if (class_exists('\App\Services\Attendance\ValidationService')) {
-            $this->app->singleton(\App\Services\Attendance\ValidationService::class, function ($app) {
-                return new \App\Services\Attendance\ValidationService;
+            $this->app->singleton(ValidationService::class, function ($app) {
+                return new ValidationService;
             });
         }
 
         // Register AttendanceService (requires NotificationService)
         if (class_exists('\App\Services\Attendance\AttendanceService')) {
-            $this->app->singleton(\App\Services\Attendance\AttendanceService::class, function ($app) {
+            $this->app->singleton(AttendanceService::class, function ($app) {
                 $notificationService = $app->make(\App\Services\Attendance\NotificationService::class);
 
-                return new \App\Services\Attendance\AttendanceService($notificationService);
+                return new AttendanceService($notificationService);
             });
         }
 
         // Register AnalyticsService for Attendance (no dependencies)
         if (class_exists('\App\Services\Attendance\AnalyticsService')) {
-            $this->app->singleton(\App\Services\Attendance\AnalyticsService::class, function ($app) {
-                return new \App\Services\Attendance\AnalyticsService;
+            $this->app->singleton(AnalyticsService::class, function ($app) {
+                return new AnalyticsService;
             });
         }
     }
@@ -137,7 +163,7 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrap();
 
         if (str_starts_with(config('app.url'), 'https://') || request()->header('X-Forwarded-Proto') === 'https') {
-            \Illuminate\Support\Facades\URL::forceScheme('https');
+            URL::forceScheme('https');
         }
 
         // Register custom Blade directives
@@ -157,7 +183,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Register Observers
         if (class_exists('\App\Models\Payment') && class_exists('\App\Observers\PaymentObserver')) {
-            \App\Models\Payment::observe(\App\Observers\PaymentObserver::class);
+            Payment::observe(PaymentObserver::class);
         }
 
         // Register macros
@@ -402,7 +428,7 @@ class AppServiceProvider extends ServiceProvider
             try {
                 if (class_exists('\App\Models\FeeCategory')) {
                     $feeCategories = Cache::remember('fee_categories_all', 300, function () {
-                        return \App\Models\FeeCategory::orderBy('name')->get();
+                        return FeeCategory::orderBy('name')->get();
                     });
                     $view->with('feeCategories', $feeCategories);
                 }
@@ -493,7 +519,7 @@ class AppServiceProvider extends ServiceProvider
         // Validate fee type
         \Validator::extend('valid_fee_type', function ($attribute, $value, $parameters, $validator) {
             return class_exists('\App\Models\FeeCategory') ?
-                \App\Models\FeeCategory::where('category_type', $value)->exists() : true;
+                FeeCategory::where('category_type', $value)->exists() : true;
         });
 
         // Validate reminder channel
@@ -530,10 +556,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Listen for student fee paid events
         if (class_exists('\App\Events\StudentFeePaid')) {
-            \Event::listen(\App\Events\StudentFeePaid::class, function ($event) {
+            \Event::listen(StudentFeePaid::class, function ($event) {
                 if (class_exists('\App\Services\ComponentPaymentReminderService')) {
                     try {
-                        $reminderService = app(\App\Services\ComponentPaymentReminderService::class);
+                        $reminderService = app(ComponentPaymentReminderService::class);
                         if (method_exists($reminderService, 'cancelRemindersForStudentFee')) {
                             $reminderService->cancelRemindersForStudentFee($event->studentFee);
                         }
@@ -547,10 +573,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Listen for new student fee creation
         if (class_exists('\App\Events\StudentFeeCreated')) {
-            \Event::listen(\App\Events\StudentFeeCreated::class, function ($event) {
+            \Event::listen(StudentFeeCreated::class, function ($event) {
                 if (class_exists('\App\Services\ComponentPaymentReminderService')) {
                     try {
-                        $reminderService = app(\App\Services\ComponentPaymentReminderService::class);
+                        $reminderService = app(ComponentPaymentReminderService::class);
                         if (method_exists($reminderService, 'setupComponentReminderSchedule')) {
                             $reminderService->setupComponentReminderSchedule($event->student, $event->studentFee);
                         }
@@ -564,11 +590,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Listen for student status changes
         if (class_exists('\App\Events\StudentStatusChanged')) {
-            \Event::listen(\App\Events\StudentStatusChanged::class, function ($event) {
+            \Event::listen(StudentStatusChanged::class, function ($event) {
                 if ($event->newStatus === 'inactive' || $event->newStatus === 'graduated') {
                     try {
                         if (class_exists('\App\Models\PaymentReminder')) {
-                            \App\Models\PaymentReminder::where('student_id', $event->student->id)
+                            PaymentReminder::where('student_id', $event->student->id)
                                 ->where('status', 'pending')
                                 ->update(['status' => 'cancelled']);
                         }
@@ -581,7 +607,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Listen for reminder sent events
         if (class_exists('\App\Events\ReminderSent')) {
-            \Event::listen(\App\Events\ReminderSent::class, function ($event) {
+            \Event::listen(ReminderSent::class, function ($event) {
                 try {
                     if (isset($event->reminder->student_fee_id) && $event->reminder->student_fee_id) {
                         StudentFee::where('id', $event->reminder->student_fee_id)
@@ -603,7 +629,7 @@ class AppServiceProvider extends ServiceProvider
     private function registerMacros(): void
     {
         // Collection macro for payment statistics
-        \Illuminate\Support\Collection::macro('paymentStats', function () {
+        Collection::macro('paymentStats', function () {
             return [
                 'total_amount' => $this->sum('amount'),
                 'average_amount' => $this->avg('amount'),
@@ -614,7 +640,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Collection macro for grouping by payment method
-        \Illuminate\Support\Collection::macro('groupByPaymentMethod', function () {
+        Collection::macro('groupByPaymentMethod', function () {
             return $this->groupBy('payment_method')->map(function ($payments) {
                 return [
                     'count' => $payments->count(),
@@ -625,23 +651,23 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Collection macro for overdue analysis
-        \Illuminate\Support\Collection::macro('overdueAnalysis', function () {
+        Collection::macro('overdueAnalysis', function () {
             $now = now();
 
             return [
                 'total' => $this->count(),
                 'overdue' => $this->filter(function ($item) use ($now) {
-                    return $item instanceof \App\Models\StudentFee &&
+                    return $item instanceof StudentFee &&
                         isset($item->due_date) && $item->due_date < $now &&
                         in_array($item->status ?? 'unpaid', ['unpaid', 'partial', 'overdue']);
                 })->count(),
                 'upcoming' => $this->filter(function ($item) use ($now) {
-                    return $item instanceof \App\Models\StudentFee &&
+                    return $item instanceof StudentFee &&
                         isset($item->due_date) && $item->due_date >= $now &&
                         $item->due_date <= $now->copy()->addDays(7);
                 })->count(),
                 'overdue_amount' => $this->filter(function ($item) use ($now) {
-                    return $item instanceof \App\Models\StudentFee &&
+                    return $item instanceof StudentFee &&
                         isset($item->due_date) && $item->due_date < $now &&
                         in_array($item->status ?? 'unpaid', ['unpaid', 'partial', 'overdue']);
                 })->sum(function ($item) {
@@ -653,7 +679,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Request macro for payment filters
-        \Illuminate\Http\Request::macro('getPaymentFilters', function () {
+        Request::macro('getPaymentFilters', function () {
             return [
                 'fee_type' => $this->input('fee_type'),
                 'batch_id' => $this->input('batch_id'),

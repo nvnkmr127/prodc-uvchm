@@ -415,6 +415,21 @@ $statusColor = match ($student->status) {
                                         <i class="fas fa-calendar-check mr-2" aria-hidden="true"></i> Attendance
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" id="documents-tab" data-toggle="tab" href="#documents" role="tab" aria-controls="documents" aria-selected="false">
+                                        <i class="fas fa-file-alt mr-2" aria-hidden="true"></i> Documents
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" id="app-tab" data-toggle="tab" href="#app" role="tab" aria-controls="app" aria-selected="false">
+                                        <i class="fas fa-mobile-alt mr-2" aria-hidden="true"></i> App
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" id="calls-tab" data-toggle="tab" href="#calls" role="tab" aria-controls="calls" aria-selected="false">
+                                        <i class="fas fa-phone mr-2" aria-hidden="true"></i> Calls
+                                    </a>
+                                </li>
                             </ul>
                         </div>
                         <div class="card-body">
@@ -423,6 +438,9 @@ $statusColor = match ($student->status) {
                                 @include('admin.students.partials.tabs.fees')
                                 @include('admin.students.partials.tabs.payments')
                                 @include('admin.students.partials.tabs.attendance')
+                                @include('admin.students.partials.tabs.documents')
+                                @include('admin.students.partials.tabs.app')
+                                @include('admin.students.partials.tabs.calls')
                             </div>
                         </div>
                     </div>

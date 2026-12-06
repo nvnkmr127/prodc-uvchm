@@ -2,19 +2,27 @@
 
 namespace App\Models;
 
+use App\Exceptions\MissingAcademicYearException;
+use App\Services\AcademicYearService;
+use App\Services\EnrollmentService;
 use App\Traits\StudentPhotoHelper;
 use App\Traits\WebhookEnabled;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Sanctum\HasApiTokens;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 class Student extends Model
 {
-    use HasFactory, LogsActivity, StudentPhotoHelper;
+    use HasApiTokens, HasFactory, LogsActivity, Notifiable, StudentPhotoHelper;
     use WebhookEnabled;
 
     /**
@@ -36,20 +44,20 @@ class Student extends Model
     public function scopeForCurrentAcademicYear($builder)
     {
         $selectedYearId = session('selected_academic_year_id');
-        
+
         if (! $selectedYearId) {
             try {
-                $currentYear = app(\App\Services\AcademicYearService::class)->getCurrentAcademicYear();
+                $currentYear = app(AcademicYearService::class)->getCurrentAcademicYear();
                 $selectedYearId = $currentYear?->id;
-            } catch (\App\Exceptions\MissingAcademicYearException $e) {
+            } catch (MissingAcademicYearException $e) {
                 $selectedYearId = null;
             }
         }
 
         if ($selectedYearId) {
             $builder->where(function ($query) use ($selectedYearId) {
-                $query->whereIn('batch_id', \App\Models\Batch::select('id')->where('academic_year_id', $selectedYearId))
-                      ->orWhereNull('batch_id');
+                $query->whereIn('batch_id', Batch::select('id')->where('academic_year_id', $selectedYearId))
+                    ->orWhereNull('batch_id');
             });
         }
 
@@ -85,6 +93,11 @@ class Student extends Model
         'village',
         'current_employer',
         'job_title',
+        'alumni_city',
+        'alumni_country',
+        'alumni_status',
+        'alumni_approved_at',
+        'alumni_approved_by',
         'placement_status',
         'placed_at',
         'placement_designation',
@@ -132,7 +145,13 @@ class Student extends Model
         'is_certificate_received' => 'boolean',
         'needs_escalation' => 'boolean',
         'escalated_at' => 'datetime',
+        'alumni_approved_at' => 'datetime',
     ];
+
+    public function alumniAchievements(): HasMany
+    {
+        return $this->hasMany(AlumniAchievement::class);
+    }
 
     /**
      * Get the student's age based on DOB.
@@ -260,7 +279,7 @@ class Student extends Model
      */
     public function paymentDefaulters()
     {
-        return $this->hasMany(\App\Models\PaymentDefaulter::class);
+        return $this->hasMany(PaymentDefaulter::class);
     }
 
     /**
@@ -268,7 +287,7 @@ class Student extends Model
      */
     public function activeDefaulter()
     {
-        return $this->hasOne(\App\Models\PaymentDefaulter::class)->where('current_status', '!=', 'resolved');
+        return $this->hasOne(PaymentDefaulter::class)->where('current_status', '!=', 'resolved');
     }
 
     /**
@@ -323,7 +342,7 @@ class Student extends Model
     /**
      * Mentor assigned to this student (Faculty Mentor)
      */
-    public function mentor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function mentor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'mentor_id');
     }
@@ -331,7 +350,7 @@ class Student extends Model
     /**
      * Alias for mentor (Faculty Mentor)
      */
-    public function faculty(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function faculty(): BelongsTo
     {
         return $this->belongsTo(User::class, 'mentor_id');
     }
@@ -339,7 +358,7 @@ class Student extends Model
     /**
      * Counselor assigned to this student
      */
-    public function counselor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function counselor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'counselor_id');
     }
@@ -347,7 +366,7 @@ class Student extends Model
     /**
      * Staff member who flagged this student for escalation (R8)
      */
-    public function escalatedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function escalatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'escalated_by');
     }
@@ -355,7 +374,7 @@ class Student extends Model
     /**
      * Mentor Group this student belongs to
      */
-    public function mentorGroup(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function mentorGroup(): BelongsTo
     {
         return $this->belongsTo(MentorGroup::class, 'mentor_group_id');
     }
@@ -363,7 +382,7 @@ class Student extends Model
     /**
      * Mentor allocation records across academic years
      */
-    public function mentorAllocations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function mentorAllocations(): HasMany
     {
         return $this->hasMany(MentorAllocation::class);
     }
@@ -371,7 +390,7 @@ class Student extends Model
     /**
      * Follow-up notes and parent coordination records
      */
-    public function followUps(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    public function followUps(): MorphMany
     {
         return $this->morphMany(FollowUp::class, 'followable');
     }
@@ -416,12 +435,12 @@ class Student extends Model
 
     public function activities()
     {
-        return $this->morphMany(\Spatie\Activitylog\Models\Activity::class, 'subject');
+        return $this->morphMany(Activity::class, 'subject');
     }
 
     public function causedActivities()
     {
-        return $this->morphMany(\Spatie\Activitylog\Models\Activity::class, 'causer');
+        return $this->morphMany(Activity::class, 'causer');
     }
 
     /**
@@ -429,7 +448,7 @@ class Student extends Model
      */
     public function processedBy()
     {
-        return $this->belongsTo(\App\Models\User::class, 'processed_by');
+        return $this->belongsTo(User::class, 'processed_by');
     }
 
     // ===================================
@@ -571,8 +590,8 @@ class Student extends Model
     public function currentPracticalGroups()
     {
         try {
-            $currentYear = app(\App\Services\AcademicYearService::class)->getCurrentAcademicYear();
-        } catch (\App\Exceptions\MissingAcademicYearException $e) {
+            $currentYear = app(AcademicYearService::class)->getCurrentAcademicYear();
+        } catch (MissingAcademicYearException $e) {
             $currentYear = null;
         }
         if ($currentYear) {
@@ -592,8 +611,8 @@ class Student extends Model
         }
 
         try {
-            $currentYear = app(\App\Services\AcademicYearService::class)->getCurrentAcademicYear();
-        } catch (\App\Exceptions\MissingAcademicYearException $e) {
+            $currentYear = app(AcademicYearService::class)->getCurrentAcademicYear();
+        } catch (MissingAcademicYearException $e) {
             $currentYear = null;
         }
         if ($currentYear) {
@@ -851,7 +870,7 @@ class Student extends Model
             return 'UNASSIGNED-'.time();
         }
 
-        return app(\App\Services\EnrollmentService::class)->generateForBatch($this->batch);
+        return app(EnrollmentService::class)->generateForBatch($this->batch);
     }
 
     // ===================================

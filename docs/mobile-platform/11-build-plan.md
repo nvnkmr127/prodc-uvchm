@@ -40,8 +40,8 @@ Production deploys with `git pull origin main` on the server (`deploy.sh`), so *
 - [ ] **T0.5 Free the `/api/v1/` namespace.** Needs T0.3.
   * Do: move the existing `/api/v1/students/*` and `POST /api/v1/admin/students` routes to `/api/v1/staff/…` (same controllers, `auth:sanctum` + permission), after finding their callers. Keep `POST api/v1/webhooks/{slug}` exactly as it is.
   * Done when: `php artisan route:list --path=api/v1` shows only webhooks and staff routes.
-- [ ] **T0.6 ✋ Stop parents logging in as the student on the web portal.** `StudentPortalController::authenticate` matches `father_mobile`.
-  * Do: accept `student_mobile` only; show *"Parents: use the UVCHM app"* when the number matches `father_mobile`. Owner must confirm before merge (parents may use it today).
+- [~] **T0.6 (Skipped — no change) Keep allowing `father_mobile` on the web student portal.** `StudentPortalController::authenticate` continues to accept both `student_mobile` and `father_mobile` as today.
+  * Note: only the mobile API separates student (`student_mobile` only, T1.7) and parent (`father_mobile` / `primary_phone_hash`, T1.8) tokens.
 
 ## Phase 1: Foundation (student weeks 1–3) and S-A (staff weeks 1–3)
 
@@ -61,29 +61,40 @@ Production deploys with `git pull origin main` on the server (`deploy.sh`), so *
 - [ ] **T1.9 Staff login and devices.** Needs T1.6. Endpoints in [08 §5](./08-api-catalogue.md#staff-login-and-devices-s-a): login (OTP when the user has a sensitive role: finance, HR, users, permissions, settings), `verify-otp`, `logout`, `GET staff/me` (roles, permissions, mentees), my devices, admin sign-out of another user's device. Tests for each path.
 - [ ] **T1.10 Push foundation.** Needs T1.7, T1.9. Everything in [09 §9](./09-push-notifications.md#9-build-plan-and-cost) "Student Phase 1": port Ridhzo's `fcm.ts` to `App\Services\Push\FcmSender` (Laravel `Http`, `openssl_sign`, no SDK) and its tests; `config/push.php` channels; `NotificationService::notify()` (inbox row → preferences → quiet hours → queued `SendPush` after commit → `notification_logs`); `Notifiable` on `Student` and `ParentContact`; `notification_preferences` polymorphic migration; token, inbox and preferences endpoints for both apps. Only the security events in this task; feature events come with their features.
 - [ ] **T1.11 Lookups.** Needs T1.9. `GET staff/lookups?types=…` per [08 §5](./08-api-catalogue.md#lookups-replaces-72-form-pages), filtered by permission, cached 10 minutes.
-- [ ] **T1.12 S1 dashboard and search APIs.** Needs T1.9. Split first. S1 rows of [08 §8](./08-api-catalogue.md#s1--dashboard-search--notifications--26-endpoints) using the extraction rule ([07 §2](./07-staff-app.md#the-rule-move-logic-out-of-controllers-before-exposing-it)).
+- [x] **T1.12 S1 dashboard and search APIs.** Needs T1.9. Split into:
+  - [x] **T1.12a Global search & server time.** `GET /api/v1/staff/global-search`, `GET /api/v1/staff/search`, `GET /api/v1/staff/server-time` via shared `GlobalSearchService`.
+  - [x] **T1.12b Dashboard & metrics.** `GET /api/v1/staff/dashboard*`, `POST /api/v1/staff/dashboard/metrics`, `GET /api/v1/staff/faculty/dashboard` (using existing dashboard services).
+  - [x] **T1.12c Calendar & profile.** `GET /api/v1/staff/calendar`, `POST /api/v1/staff/follow-up-calendar/update`, `PATCH/DELETE /api/v1/staff/profile`.
 
 ### Apps
 - [ ] **T1.13 Mobile monorepo.** `mobile/package.json` (npm workspaces, Node 22 LTS or later), shared `tsconfig`, ESLint + Prettier, Vitest; `packages/schemas` (Zod: envelope, error codes, auth, me); `packages/api-client` (fetch wrapper: base URL, bearer token, `X-Student-Id`, unwraps the envelope, throws typed `ApiError`, one retry on network error for GETs only). Add `mobile/node_modules`, `mobile/**/android/app/build`, `*.keystore`, `google-services.json` to `.gitignore`.
 - [ ] **T1.14 Student app shell.** Needs T1.13, T1.7. Vite + React + TypeScript + Tailwind + React Router + TanStack Query + React Hook Form + Zod; Capacitor Android (`com.uvchm.student`); token in encrypted storage (`@aparajita/capacitor-secure-storage`); OTP login screens for student and parent; force-update and maintenance screens from `app-config`; bottom tabs (Home, Attendance, Fees, Learn, More); English + Telugu strings (i18next); Crashlytics.
 - [ ] **T1.15 Staff app shell.** Needs T1.13, T1.9. Start from the Ridhzo app's structure (Expo Router, `lib/api`, `lib/auth`, `lib/storage`, TanStack Query); package `com.uvchm.staff`; login + OTP; PIN / fingerprint lock with `expo-local-authentication` and 5-minute idle lock; menu built from `me.permissions`; global student search; EAS `apk` build profile; `expo-updates`; update prompt from `app-config`; Crashlytics.
 - [ ] **T1.16 Push in both apps.** Needs T1.10, T1.14, T1.15. Staff: copy Ridhzo `lib/push.ts` and `components/PushHandler.tsx` (keep the token-listener fix), channels from [09 §5](./09-push-notifications.md#5-android-channels). Student: same behaviour with `@capacitor/push-notifications`. Inbox screen, badge, deep links, settings screen in both.
+### Web
+- [ ] **T1.18 Web: staff phones on the Users page.** Needs T1.9. "Phones" panel on `admin/users/{user}`: device name, app version, last seen, notifications on/off, **Sign out this phone** (`manage users`), logged in the activity log. Call-sync columns added in T5.6. See [12](./12-web-changes.md) §2.
+- [ ] **T1.19 Web: staff APK download page.** Needs T1.2. `/staff-app` behind staff login: current version, download (signed R2 URL from `app-config`), install steps. Never public. See [12](./12-web-changes.md) §4.
+
 - [ ] **T1.17 Phase 1 device check.** Run the device checklist rows for login, lock, force update and push on a Xiaomi and a Samsung phone; record results in the PR.
 
 ## Phase 2: Student core (weeks 4–6)
 
 - [ ] **T2.1 Profile, change requests, QR ID.** STU-03, STU-04. Endpoints from [05 §3](./05-api-auth-and-data-model.md#3-endpoint-map-by-module); reuse `StudentRequestController` logic via a service; ID card offline.
 - [ ] **T2.2 Documents vault.** STU-05. `student_documents`, R2 upload with type and size checks, admin verify in web and Staff app (S14), push on decision.
-- [ ] **T2.3 Attendance.** STU-06. Reuse `Api\AttendanceController` logic and the threshold setting; parent access.
-- [ ] **T2.4 ✋ Fees and receipts.** STU-07. Read-only from existing fee services; receipt PDF through the same code as the web receipt; parent access. Totals tested against the web for 5 real-shaped students.
+- [ ] **T2.3 Attendance.** STU-06. Read-only from existing `Api\AttendanceController` / attendance logic as-is (do not alter existing student/parent attendance logic or calculations); parent access.
+- [ ] **T2.4 ✋ Fees and receipts.** STU-07. Read-only from existing fee services/logic as-is (do not alter existing student/parent finance calculations or logic); receipt PDF through the same code as the web receipt; parent access. Totals tested against the web for 5 real-shaped students.
 - [ ] **T2.5 Timetable.** STU-08, offline cache.
 - [ ] **T2.6 Parent screens and child switcher.** PAR-01, PAR-02.
 - [ ] **T2.7 Student and parent alerts.** PAR-03 and the attendance/fee rows of [09 §4](./09-push-notifications.md#students-and-parents-student-app): hook `attendance:send-daily-absent-webhook`, `SendLowAttendanceAlerts`, `payments:enhanced-reminders`, payment store into `NotificationService::notify()`; WhatsApp stays as it is.
-- [ ] **T2.8 Play closed testing.** Signed AAB, internal track, privacy notice and consent screen (DPDP), Data Safety draft.
+- [ ] **T2.9 Web: student App tab.** Needs T1.7, T1.8. Tab on `admin/students/{student}`: phone, last app login, notifications on/off, **Reset device** (revokes the `device:mobile` token, logged), linked parent accounts. See [12](./12-web-changes.md) §2.
+- [ ] **T2.10 Web: public pages for Play.** `/privacy` (content from the DPDP notice, owner approves wording ✋), `/delete-account` (mobile + OTP → deletion request, rate-limited), `/.well-known/assetlinks.json` for both app package names. See [12](./12-web-changes.md) §4.
+- [ ] **T2.8 Play closed testing.** Needs T2.10. Signed AAB, internal track, privacy notice and consent screen (DPDP), Data Safety draft.
 
 ## S-B: Faculty (staff weeks 4–7). Must finish before Phase 3
 
-- [ ] **T3.1 S2 faculty daily work.** Split first. S2 rows of 08 §8 (attendance marking, students, mentees, leave) with the extraction rule.
+- [x] **T3.1 S2 faculty daily work.** Split into:
+  - [x] **T3.1a Mentees & availability.** `GET /api/v1/staff/my-mentees`, `GET /api/v1/staff/my-mentees/{student}`, `POST /api/v1/staff/my-mentees/{student}/notes`, `POST /api/v1/staff/my-mentees/{student}/escalate`, `POST /api/v1/staff/my-availability` via `MenteeService`.
+  - [x] **T3.1b Faculty leave & HR approvals.** `GET/POST /api/v1/staff/faculty/my-leave`, `GET /api/v1/staff/leave-applications`, `POST /api/v1/staff/leave-applications/{application}/update-status`.
 - [ ] **T3.2 Daily updates (faculty post).** `daily_updates`, `daily_update_reads`, attachments to R2, push to the batch.
 - [ ] **T3.3 Approvals inbox (S14).** Leave, profile changes, documents, with push to approvers and applicants.
 - [ ] **T3.4 Faculty alerts.** Attendance not marked 15 minutes after class; mentee absent 3 days.
@@ -102,7 +113,7 @@ Production deploys with `git pull origin main` on the server (`deploy.sh`), so *
 - [ ] **T5.3 Call logs backend.** Split first. Port Ridhzo `callSync.test.ts` and `callStats.test.ts` to PHPUnit **first**; then `call_logs`, `call_log_links`, `call_recordings`, `users.last_call_sync_at`; `CallSyncService` (match keys, caller directory, sync, sibling linking, missed-call alerts), `CallStats`; endpoints in [05 §3](./05-api-auth-and-data-model.md#3-endpoint-map-by-module). All rules in [07 §6](./07-staff-app.md#6-call-logs-students--parents).
 - [ ] **T5.4 Call logs in the Staff app.** Needs T5.3. Copy `modules/call-log/` (renaming `ridhzo_*` keys), `lib/callMatch.ts`, `lib/callLog.ts`, `app/call-logs.tsx` from the Ridhzo app; point API calls at `/api/v1/staff/calls/*`; work-SIM setting; signed-notice screen before first sync.
 - [ ] **T5.5 ✋ Call recordings.** Needs T5.4 and Decision #9. Upload, playback via signed URL, `listen call recordings`, activity log, 6-month deletion job.
-- [ ] **T5.6 Calls in the web admin.** Calls page (Ridhzo `/calls` layout) and student profile Calls tab in Blade.
+- [ ] **T5.6 Calls in the web admin.** Calls page (Ridhzo `/calls` layout), student profile Calls tab, calls in enquiry/admission follow-up history, call-sync on/off and last sync on the Users page (T1.18), all in Blade.
 
 ## Phase 4: Placements and resume (student weeks 10–11)
 
@@ -120,6 +131,7 @@ Production deploys with `git pull origin main` on the server (`deploy.sh`), so *
 - [ ] **T8.2 Player and reader.** STU-16: HLS player, audio, textbook reader, `FLAG_SECURE`, moving watermark, progress, sequential unlock.
 - [ ] **T8.3 Courses admin and learners.** Admin unlock, learners table and login (LRN-01), public catalog.
 - [ ] **T8.4 Certificates.** STU-17.
+- [ ] **T8.5 Web: learning content admin.** Needs T8.1. Split first. `admin/learning`: courses → modules → lessons, upload video/audio/textbook to R2, start packaging and show progress, free-preview flag, publish. See [12](./12-web-changes.md) §3.
 
 ## S-E and S-F: remaining staff modules (staff weeks 17–24)
 
@@ -131,13 +143,14 @@ Production deploys with `git pull origin main` on the server (`deploy.sh`), so *
 - [ ] **T9.6 S11 reports.** Split first.
 - [ ] **T9.7 S12 placement.** Split first.
 - [ ] **T9.8 S13 system administration.** Split first. Backups, API tokens and webhook setup stay web-only ([08 §7](./08-api-catalogue.md#7-web-only-on-purpose-no-api)).
-- [ ] **T9.9 Announcements.** STF-12.
+- [ ] **T9.9 Announcements.** STF-12, in the web admin and the Staff app: compose, audience, schedule, push stats ([09 §8](./09-push-notifications.md#8-apis-and-tables), [12](./12-web-changes.md) §3).
 - [ ] **T9.10 Coverage check.** Script that compares `php artisan route:list` with the API routes and lists any web action from 08 §8 with no API. Done when the list is empty or every item is on the web-only list.
 
 ## Phase 6: Alumni, analytics and launch (student weeks 15–16)
 
 - [ ] **T10.1 Alumni.** STU-18.
 - [ ] **T10.2 Account deletion.** BE-16, STU-20.
+- [ ] **T10.4 ✋ Web: retire the old student portal.** After the Play launch: `/student/*` login disabled, a "Get the UVCHM app" page with the Play link; `StudentPortalLogsController` history kept. Owner picks the date.
 - [ ] **T10.3 Launch checks.** Full device checklist, Data Safety form, staged rollout, restore-from-backup test.
 
 ## After launch

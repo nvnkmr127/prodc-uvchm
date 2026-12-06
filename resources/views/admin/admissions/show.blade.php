@@ -126,6 +126,10 @@
                         @endforeach
                     </ul>
                 @endif
+                @include('admin.calls._entity_calls', [
+                    'linkableType' => \App\Models\Enquiry::class,
+                    'linkableId' => $admission->enquiry_id ?? 0,
+                ])
             </div>
         </div>
 

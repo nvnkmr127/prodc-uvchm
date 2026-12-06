@@ -8,12 +8,17 @@ use App\Exports\StudentsExport;
 use App\Exports\StudentsSampleExport;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\Attendance\ParentContact;
 use App\Models\Batch;
 use App\Models\Course;
+use App\Models\DeviceToken;
 use App\Models\Holiday;
+use App\Models\MentorAllocation;
+use App\Models\MentorGroup;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\StudentConcession;
+use App\Models\StudentDocument;
 use App\Models\StudentFee;
 use App\Models\User;
 use App\Services\AcademicYearService;
@@ -23,6 +28,7 @@ use App\Services\ComponentPaymentService;
 use App\Services\DropoutManagementService;
 use App\Services\EnrollmentService;
 use App\Services\SecureFileValidator;
+use App\Services\StudentDocumentService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -176,7 +182,7 @@ class StudentController extends Controller
 
         $mentors = User::where('status', 'active')->orderBy('name')->get();
         $counselors = $mentors;
-        $mentorGroups = \App\Models\MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
+        $mentorGroups = MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
 
         return view('admin.students.index', compact('students', 'courses', 'batches', 'stats', 'mentors', 'counselors', 'mentorGroups'));
     }
@@ -253,14 +259,14 @@ class StudentController extends Controller
                         case 'assign_mentor':
                             $student->update(['mentor_id' => $request->mentor_id]);
                             try {
-                                $currentYearId = session('selected_academic_year_id') ?? app(\App\Services\AcademicYearService::class)->getActiveAcademicYearId();
+                                $currentYearId = session('selected_academic_year_id') ?? app(AcademicYearService::class)->getActiveAcademicYearId();
                             } catch (\Exception $e) {
                                 $currentYearId = null;
                             }
-                            \App\Models\MentorAllocation::where('student_id', $student->id)
+                            MentorAllocation::where('student_id', $student->id)
                                 ->when($currentYearId, fn ($q) => $q->where('academic_year_id', $currentYearId))
                                 ->update(['is_active' => false]);
-                            \App\Models\MentorAllocation::create([
+                            MentorAllocation::create([
                                 'academic_year_id' => $currentYearId,
                                 'student_id' => $student->id,
                                 'mentor_id' => $request->mentor_id,
@@ -272,12 +278,12 @@ class StudentController extends Controller
 
                         case 'remove_mentor':
                             $student->update(['mentor_id' => null]);
-                            \App\Models\MentorAllocation::where('student_id', $student->id)->update(['is_active' => false]);
+                            MentorAllocation::where('student_id', $student->id)->update(['is_active' => false]);
                             $successCount++;
                             break;
 
                         case 'assign_group':
-                            $group = \App\Models\MentorGroup::find($request->mentor_group_id);
+                            $group = MentorGroup::find($request->mentor_group_id);
                             $updates = ['mentor_group_id' => $request->mentor_group_id];
                             if ($group && $group->faculty_id) {
                                 $updates['mentor_id'] = $group->faculty_id;
@@ -289,14 +295,14 @@ class StudentController extends Controller
 
                             if (! empty($updates['mentor_id'])) {
                                 try {
-                                    $currentYearId = session('selected_academic_year_id') ?? app(\App\Services\AcademicYearService::class)->getActiveAcademicYearId();
+                                    $currentYearId = session('selected_academic_year_id') ?? app(AcademicYearService::class)->getActiveAcademicYearId();
                                 } catch (\Exception $e) {
                                     $currentYearId = null;
                                 }
-                                \App\Models\MentorAllocation::where('student_id', $student->id)
+                                MentorAllocation::where('student_id', $student->id)
                                     ->when($currentYearId, fn ($q) => $q->where('academic_year_id', $currentYearId))
                                     ->update(['is_active' => false]);
-                                \App\Models\MentorAllocation::create([
+                                MentorAllocation::create([
                                     'academic_year_id' => $currentYearId,
                                     'student_id' => $student->id,
                                     'mentor_id' => $updates['mentor_id'],
@@ -347,7 +353,7 @@ class StudentController extends Controller
     {
         $batches = Batch::with('course')->get();
         $mentors = User::where('status', 'active')->orderBy('name')->get();
-        $mentorGroups = \App\Models\MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
+        $mentorGroups = MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
         $counselors = $mentors;
 
         return view('admin.students.create', compact('batches', 'mentors', 'mentorGroups', 'counselors'));
@@ -433,7 +439,7 @@ class StudentController extends Controller
 
             // If mentor group selected, auto-inherit group faculty and counselor if not explicitly chosen
             if (! empty($validated['mentor_group_id'])) {
-                $group = \App\Models\MentorGroup::find($validated['mentor_group_id']);
+                $group = MentorGroup::find($validated['mentor_group_id']);
                 if ($group) {
                     if (empty($validated['mentor_id']) && $group->faculty_id) {
                         $validated['mentor_id'] = $group->faculty_id;
@@ -471,14 +477,14 @@ class StudentController extends Controller
             ]);
 
             // Create mentor allocation if mentor assigned
-            if (!empty($validated['mentor_id'])) {
+            if (! empty($validated['mentor_id'])) {
                 try {
                     $currentYearId = session('selected_academic_year_id') ?? app(AcademicYearService::class)->getActiveAcademicYearId();
                 } catch (\Exception $e) {
                     $currentYearId = null;
                 }
 
-                \App\Models\MentorAllocation::create([
+                MentorAllocation::create([
                     'academic_year_id' => $currentYearId,
                     'student_id' => $student->id,
                     'mentor_id' => $validated['mentor_id'],
@@ -573,6 +579,24 @@ class StudentController extends Controller
             'payment_percentage' => $paymentPercentage,
         ];
 
+        $studentDocuments = StudentDocument::query()
+            ->where('student_id', $student->id)
+            ->with('reviewer:id,name')
+            ->latest('id')
+            ->get();
+
+        $studentDevices = DeviceToken::query()
+            ->where('tokenable_type', Student::class)
+            ->where('tokenable_id', $student->id)
+            ->where('app', 'student')
+            ->orderByDesc('last_seen_at')
+            ->get();
+
+        $linkedParents = ParentContact::query()
+            ->where('student_id', $student->id)
+            ->where('is_active', true)
+            ->get();
+
         return view('admin.students.show', compact(
             'student',
             'studentFees',
@@ -584,8 +608,59 @@ class StudentController extends Controller
             'presentDays',
             'absentDays',
             'totalWorkingDays',
-            'attendancePercentage'
+            'attendancePercentage',
+            'studentDocuments',
+            'studentDevices',
+            'linkedParents'
         ));
+    }
+
+    public function resetDevice(Student $student)
+    {
+        $student->tokens()
+            ->whereJsonContains('abilities', 'device:mobile')
+            ->delete();
+
+        DeviceToken::query()
+            ->where('tokenable_type', Student::class)
+            ->where('tokenable_id', $student->id)
+            ->where('app', 'student')
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now(), 'fcm_token' => null]);
+
+        activity()
+            ->causedBy(auth()->user())
+            ->performedOn($student)
+            ->log('Reset student mobile device');
+
+        return back()->with('success', 'Student mobile device reset. They can sign in on a new phone.');
+    }
+
+    public function reviewDocument(
+        Request $request,
+        Student $student,
+        StudentDocument $document,
+        StudentDocumentService $service,
+    ) {
+        if ((int) $document->student_id !== (int) $student->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:approved,rejected'],
+            'remarks' => ['nullable', 'string', 'max:500', 'required_if:status,rejected'],
+        ]);
+
+        /** @var User $reviewer */
+        $reviewer = auth()->user();
+        $service->review(
+            $document,
+            $reviewer,
+            (string) $validated['status'],
+            isset($validated['remarks']) ? (string) $validated['remarks'] : null,
+        );
+
+        return back()->with('success', 'Document review saved.');
     }
 
     public function confirmDropout(Student $student)
@@ -754,7 +829,7 @@ class StudentController extends Controller
         $batches = Batch::with('course')->get();
         $mentors = User::where('status', 'active')->orderBy('name')->get();
         $counselors = $mentors;
-        $mentorGroups = \App\Models\MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
+        $mentorGroups = MentorGroup::active()->with(['faculty', 'counselor'])->orderBy('name')->get();
 
         return view('admin.students.edit', compact('student', 'batches', 'mentors', 'counselors', 'mentorGroups'));
     }
@@ -874,12 +949,12 @@ class StudentController extends Controller
                 $currentYearId = null;
             }
 
-            \App\Models\MentorAllocation::where('student_id', $student->id)
+            MentorAllocation::where('student_id', $student->id)
                 ->when($currentYearId, fn ($q) => $q->where('academic_year_id', $currentYearId))
                 ->update(['is_active' => false]);
 
             if ($validated['mentor_id']) {
-                \App\Models\MentorAllocation::create([
+                MentorAllocation::create([
                     'academic_year_id' => $currentYearId,
                     'student_id' => $student->id,
                     'mentor_id' => $validated['mentor_id'],

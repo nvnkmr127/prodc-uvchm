@@ -48,6 +48,7 @@ class DatabaseSeeder extends Seeder
         // Call additional seeders
         $this->call([
             RolesAndPermissionsSeeder::class,
+            MobilePlatformRolesSeeder::class,
             DashboardPermissionSeeder::class,
             WidgetCategorySeeder::class,
             WidgetSeeder::class,

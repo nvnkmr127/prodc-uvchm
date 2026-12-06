@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Student;
 use App\Services\NotificationService; // Assuming you have this service
+use App\Services\Push\StudentParentAlertService;
 use Illuminate\Console\Command;
 
 class SendLowAttendanceAlerts extends Command
@@ -53,6 +54,8 @@ class SendLowAttendanceAlerts extends Command
                 'attendance_percentage' => round($student->attendance_percentage, 2),
                 'check_type' => 'weekly_review',
             ]);
+            app(StudentParentAlertService::class)->lowAttendance($student);
+            app(StudentParentAlertService::class)->lowAttendance($student);
             $this->line("Alert sent for: {$student->name} ({$student->attendance_percentage}%)");
         }
 

@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Contracts\OtpSmsFallback;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-class SMSService
+class SMSService implements OtpSmsFallback
 {
     protected $apiUrl;
 
@@ -62,6 +63,18 @@ class SMSService
 
             return false;
         }
+    }
+
+    public function sendOtp(string $phoneNumber, string $code): bool
+    {
+        if (! $this->apiUrl || ! $this->apiKey) {
+            return false;
+        }
+
+        return $this->sendPaymentReminder(
+            $phoneNumber,
+            "Your UVCHM verification code is {$code}. Valid for 5 minutes."
+        );
     }
 
     private function formatPhoneNumber(string $phone): string

@@ -44,6 +44,8 @@ Use the `/build-task` workflow (`.agents/workflows/build-task.md`) to run a task
 
 ## Commands
 ```bash
+cp .env.testing.example .env.testing    # first-time test DB setup
+php artisan migrate --env=testing       # migrate uvchm_testing
 php artisan test                        # uses .env.testing
 vendor/bin/pint --dirty
 vendor/bin/phpstan analyse

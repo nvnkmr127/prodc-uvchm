@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\Admin\ComponentPaymentController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\BiometricWebhookController;
 use App\Http\Controllers\Api\CollegeAdminDashboardController;
 use App\Http\Controllers\Api\GlobalSearchController;
+use App\Http\Controllers\Api\InboundWebhookController;
+use App\Http\Controllers\Api\StudentController;
 use App\Http\Controllers\Api\WebhookController;
+use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -16,14 +20,17 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/api/dashboard/my-payment-data', [CollegeAdminDashboardController::class, 'getMyPaymentData']);
-    Route::get('/api/dashboard/my-activities', [CollegeAdminDashboardController::class, 'getMyActivitiesApi']);
-    Route::get('/api/dashboard/attendance-data', [CollegeAdminDashboardController::class, 'getAttendanceData']);
-    Route::get('/admin/reports/my-payments/export', [App\Http\Controllers\Admin\ComponentPaymentController::class, 'exportMyPayments']);
+    Route::get('/admin/reports/my-payments/export', [ComponentPaymentController::class, 'exportMyPayments']);
 
-    Route::get('/dashboard/my-payment-data', [CollegeAdminDashboardController::class, 'getMyPaymentData']);
-    Route::get('/dashboard/my-activities', [CollegeAdminDashboardController::class, 'getMyActivitiesApi']);
-    Route::get('/dashboard/attendance-data', [CollegeAdminDashboardController::class, 'getAttendanceData']);
+    Route::middleware(['role:college-admin|super-admin'])->group(function () {
+        Route::get('/api/dashboard/my-payment-data', [CollegeAdminDashboardController::class, 'getMyPaymentData']);
+        Route::get('/api/dashboard/my-activities', [CollegeAdminDashboardController::class, 'getMyActivitiesApi']);
+        Route::get('/api/dashboard/attendance-data', [CollegeAdminDashboardController::class, 'getAttendanceData']);
+
+        Route::get('/dashboard/my-payment-data', [CollegeAdminDashboardController::class, 'getMyPaymentData']);
+        Route::get('/dashboard/my-activities', [CollegeAdminDashboardController::class, 'getMyActivitiesApi']);
+        Route::get('/dashboard/attendance-data', [CollegeAdminDashboardController::class, 'getAttendanceData']);
+    });
 });
 
 // Health check endpoints
@@ -34,46 +41,6 @@ Route::get('/ping', function () {
         'timestamp' => now(),
         'server_time' => date('Y-m-d H:i:s'),
     ]);
-});
-
-Route::get('/test', function () {
-    return response()->json([
-        'status' => 'success',
-        'message' => 'API is working',
-        'timestamp' => now(),
-        'server_time' => date('Y-m-d H:i:s'),
-    ]);
-});
-
-// Debug endpoint - SECURED: Only available in local environment with authentication
-Route::middleware(['auth:sanctum', 'throttle:10,1'])->group(function () {
-    Route::any('/debug-realtime', function (\Illuminate\Http\Request $request) {
-        // Only allow in local environment
-        if (! app()->environment('local')) {
-            abort(404);
-        }
-
-        // Only allow super-admin users
-        if (! $request->user() || ! $request->user()->hasRole('super-admin')) {
-            abort(403, 'Unauthorized access to debug endpoint');
-        }
-
-        \Log::info('=== DEBUG REALTIME ENDPOINT ===', [
-            'timestamp' => now(),
-            'method' => $request->method(),
-            'user_id' => $request->user()->id,
-            'ip' => $request->ip(),
-            // Removed sensitive data logging
-        ]);
-
-        return response()->json([
-            'Result' => 'OK',
-            'Status' => 'Debug endpoint working (secured)',
-            'timestamp' => now(),
-            'method' => $request->method(),
-            'environment' => app()->environment(),
-        ]);
-    });
 });
 
 // ETimeOffice Webhook Routes - No authentication required for webhook endpoints
@@ -105,17 +72,13 @@ Route::post('/biometric/realtime', [BiometricWebhookController::class, 'handleRe
 */
 
 Route::prefix('webhooks')->group(function () {
-    Route::post('/attendance', [AttendanceController::class, 'store']);
     Route::post('/external-leads', [WebhookController::class, 'handleExternalLeads'])->name('api.webhooks.external-leads');
 });
 
 // Dynamic Inbound Webhooks (V1)
 Route::prefix('v1/webhooks')->group(function () {
-    Route::post('/{slug}', [\App\Http\Controllers\Api\InboundWebhookController::class, 'handle'])->name('api.v1.webhooks.dynamic');
+    Route::post('/{slug}', [InboundWebhookController::class, 'handle'])->name('api.v1.webhooks.dynamic');
 });
-
-// Attendance route without conflicting middleware
-Route::post('/attendance', [AttendanceController::class, 'store'])->name('api.attendance.store');
 
 /*
 |--------------------------------------------------------------------------
@@ -128,7 +91,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     Route::get('/search', [GlobalSearchController::class, 'search']);
 
     // Course-related endpoints
-    Route::get('/courses/{course}/terms', function (App\Models\Course $course) {
+    Route::get('/courses/{course}/terms', function (Course $course) {
         return response()->json($course->terms);
     });
 
@@ -139,10 +102,10 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
 
     // Student search endpoints - more restrictive rate limiting for search
     Route::middleware('throttle:30,1')->group(function () {
-        Route::get('/students/search', [\App\Http\Controllers\Api\StudentController::class, 'search']);
+        Route::get('/students/search', [StudentController::class, 'search']);
     });
 
-    Route::get('/students/{student}', [\App\Http\Controllers\Api\StudentController::class, 'show']);
+    Route::get('/students/{student}', [StudentController::class, 'show']);
 
     // Attendance API endpoints - sensitive data with tighter rate limiting
     Route::prefix('attendance')->name('api.attendance.')->middleware('throttle:100,1')->group(function () {

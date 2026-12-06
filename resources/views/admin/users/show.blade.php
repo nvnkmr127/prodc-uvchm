@@ -506,6 +506,86 @@
     </div>
 </div>
 
+{{-- Staff App Phones Panel --}}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-mobile-alt mr-2"></i>Staff App Phones
+        </h6>
+        <div class="d-flex align-items-center">
+            <span class="small text-muted mr-3">
+                Last call sync:
+                <strong>{{ $user->last_call_sync_at ? \Carbon\Carbon::parse($user->last_call_sync_at)->timezone('Asia/Kolkata')->format('d M Y, h:i A') : 'Never' }}</strong>
+            </span>
+            <form action="{{ route('admin.users.toggle-call-sync', $user) }}" method="POST" class="d-inline">
+                @csrf
+                @php $syncOn = (bool) ($user->call_sync_enabled ?? true); @endphp
+                <button type="submit" class="btn btn-sm btn-{{ $syncOn ? 'success' : 'secondary' }}">
+                    Call Sync: {{ $syncOn ? 'ON' : 'OFF' }}
+                </button>
+            </form>
+        </div>
+    </div>
+    <div class="card-body">
+        @if(($staffDevices ?? collect())->isEmpty())
+            <p class="text-muted mb-0">No staff app devices registered for this user.</p>
+        @else
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead>
+                        <tr>
+                            <th>Device</th>
+                            <th>App Version</th>
+                            <th>Last Seen</th>
+                            <th>Notifications</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($staffDevices as $device)
+                            <tr>
+                                <td>{{ $device->device_name ?? $device->device_id }}</td>
+                                <td>{{ $device->app_version ?? '-' }}</td>
+                                <td>{{ $device->last_seen_at ? $device->last_seen_at->timezone('Asia/Kolkata')->format('d M Y, H:i') : '-' }}</td>
+                                <td>
+                                    @if($device->notifications_enabled)
+                                        <span class="badge badge-success">On</span>
+                                    @else
+                                        <span class="badge badge-secondary">Off</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if($device->revoked_at)
+                                        <span class="badge badge-danger">Signed out</span>
+                                    @else
+                                        <span class="badge badge-success">Active</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if(! $device->revoked_at)
+                                        @can('manage users')
+                                            <form action="{{ route('admin.users.devices.revoke', [$user, $device]) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Sign out this phone?')">
+                                                    Sign out this phone
+                                                </button>
+                                            </form>
+                                        @endcan
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+</div>
+
 @endsection
 
 @push('scripts')

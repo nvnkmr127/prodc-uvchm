@@ -1,12 +1,13 @@
 <?php
 
 use App\Http\Controllers\Admin\AcademicYearController;
-use App\Http\Controllers\Admin\AddressReportController;
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AddressReportController;
 use App\Http\Controllers\Admin\AdmissionController as AdminAdmissionController;
 use App\Http\Controllers\Admin\AdmissionReportController;
 use App\Http\Controllers\Admin\AgeReportController;
 use App\Http\Controllers\Admin\AlumniController;
+use App\Http\Controllers\Admin\AnnouncementWebController;
 /*
 |--------------------------------------------------------------------------
 | Controller Imports
@@ -18,15 +19,17 @@ use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\AssetCategoryController;
 use App\Http\Controllers\Admin\AssetController;
 use App\Http\Controllers\Admin\AssetReportController;
+use App\Http\Controllers\Admin\Attendance\SingleAttendanceController;
 use App\Http\Controllers\Admin\AttendanceImportController;
 use App\Http\Controllers\Admin\AttendanceReportController;
-use App\Http\Controllers\Admin\FacultyAttendanceReportController;
 // Admin Controllers
 use App\Http\Controllers\Admin\AttendanceSettingsController;
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\BatchController;
+use App\Http\Controllers\Admin\CallWebController;
 use App\Http\Controllers\Admin\CertificateGeneratorController;
+use App\Http\Controllers\Admin\CertificateReportController;
 use App\Http\Controllers\Admin\CertificateTemplateController;
 use App\Http\Controllers\Admin\ClassroomController;
 use App\Http\Controllers\Admin\ComponentPaymentController;
@@ -34,12 +37,15 @@ use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\CourseStructureController;
 use App\Http\Controllers\Admin\CourseSubjectController;
 use App\Http\Controllers\Admin\DailyAttendanceController;
+use App\Http\Controllers\Admin\DailyUpdateWebController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DropoutController;
 use App\Http\Controllers\Admin\EnquiryController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
+use App\Http\Controllers\Admin\FacultyAttendanceController;
+use App\Http\Controllers\Admin\FacultyAttendanceReportController;
 use App\Http\Controllers\Admin\FacultyController;
 use App\Http\Controllers\Admin\FacultySubjectController;
 use App\Http\Controllers\Admin\FeeCategoryAnalysisController;
@@ -51,8 +57,12 @@ use App\Http\Controllers\Admin\GlobalSearchController;
 use App\Http\Controllers\Admin\HolidayController;
 use App\Http\Controllers\Admin\IdCardController;
 use App\Http\Controllers\Admin\IdCardTemplateController;
+use App\Http\Controllers\Admin\InboundWebhookController;
 use App\Http\Controllers\Admin\LabAllocationController;
+use App\Http\Controllers\Admin\LearningAdminWebController;
 use App\Http\Controllers\Admin\LeaveTypeController;
+use App\Http\Controllers\Admin\MentorAllocationController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\NotificationManagementController;
 use App\Http\Controllers\Admin\NotificationSettingsController;
@@ -63,38 +73,58 @@ use App\Http\Controllers\Admin\PaymentReminderSettingsController;
 use App\Http\Controllers\Admin\PayslipController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\PermissionManagementController;
+use App\Http\Controllers\Admin\PlacementAuthController;
+use App\Http\Controllers\Admin\PlacementController;
 use App\Http\Controllers\Admin\ReferralReportController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SalaryComponentController;
 use App\Http\Controllers\Admin\SalaryTemplateController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StaffActivityController;
+use App\Http\Controllers\Admin\StudentAnalyticsController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Admin\StudentFeeController;
 use App\Http\Controllers\Admin\StudentImportController;
+use App\Http\Controllers\Admin\StudentPortalLogsController;
+use App\Http\Controllers\Admin\StudentReportController;
+use App\Http\Controllers\Admin\StudentRequestController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SystemHealthController;
 use App\Http\Controllers\Admin\TimeSlotController;
+// Faculty & Student Controllers
 use App\Http\Controllers\Admin\TimetableController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserSalaryController;
+// API Controllers
 use App\Http\Controllers\Admin\VisitorController;
 use App\Http\Controllers\Admin\WebhookController;
+use App\Http\Controllers\Api\ApiDocumentationController;
+use App\Http\Controllers\Api\CollegeAdminDashboardController;
 use App\Http\Controllers\Api\DashboardController as ApiDashboardController;
 use App\Http\Controllers\Api\StudentApiController;
 use App\Http\Controllers\Api\StudentController as ApiStudentController;
-use App\Http\Controllers\Api\TestController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Faculty\DashboardController as FacultyDashboardController;
 use App\Http\Controllers\LeaveApplicationController;
+use App\Http\Controllers\MenteeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicEnquiryController;
+use App\Http\Controllers\PublicPlayPagesController;
+use App\Http\Controllers\PublicVerifyController;
+use App\Http\Controllers\StaffAppDownloadController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
-// Faculty & Student Controllers
+use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\UnifiedCalendarController;
+use App\Models\Attendance\Attendance;
+use App\Models\Batch;
 use App\Models\Payment;
 use App\Models\Student;
-// API Controllers
+use App\Models\Subject;
+use App\Models\SystemNotification;
+use App\Models\User;
+use App\Models\Webhook;
+use App\Models\WebhookCall;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
@@ -115,47 +145,45 @@ Route::get('/', function () {
     return redirect()->route('login');
 })->name('home');
 
-// ============================================================
-// TEMPORARY DEBUG ROUTE — REMOVE AFTER ROOT CAUSE IS FOUND
-// Visit: https://portal.uvchm.com/csrf-debug in your browser
-// ============================================================
-Route::get('/csrf-debug', function (\Illuminate\Http\Request $request) {
-    $cookieName = config('session.cookie');
-    $sessionToken = $request->session()->token();
-
-    return response()->json([
-        'status' => 'debug_active',
-        'timestamp' => now()->toDateTimeString(),
-        'session_id' => $request->session()->getId(),
-        'session_driver' => config('session.driver'),
-        'session_domain' => config('session.domain') ?? '(not set)',
-        'session_secure' => config('session.secure') ? 'true' : 'false',
-        'csrf_token_preview' => $sessionToken ? substr($sessionToken, 0, 10).'...' : 'MISSING ❌',
-        'session_cookie_name' => $cookieName,
-        'session_cookie_received' => $request->hasCookie($cookieName) ? 'YES ✅' : 'NO ❌',
-        'all_cookies_received' => array_keys($request->cookies->all()),
-        'x_forwarded_for' => $request->header('X-Forwarded-For') ?? 'not set',
-        'x_forwarded_proto' => $request->header('X-Forwarded-Proto') ?? 'not set',
-        'app_env' => config('app.env'),
-        'app_debug' => config('app.debug') ? 'true' : 'false',
-        'hint' => 'If session_cookie_received is NO ❌, check SESSION_DOMAIN in .env',
-    ]);
-})->name('csrf.debug');
-// ============================================================
-
 Route::get('/enquire', [PublicEnquiryController::class, 'create'])->name('enquiry.public.create');
 Route::post('/enquire', [PublicEnquiryController::class, 'store'])->name('enquiry.public.store');
-Route::get('/enquiry-success', fn () => view('public.enquiry_success'))->name('enquiry.success');
+Route::get('/enquiry-success', fn() => view('public.enquiry_success'))->name('enquiry.success');
 Route::get('receipts/{receipt_number}', [ComponentPaymentController::class, 'showPublicReceipt'])
     ->name('public.receipt.show');
 
 Route::get('receipts/{receipt_number}/pdf', [ComponentPaymentController::class, 'downloadPublicReceipt'])
     ->name('public.receipt.pdf');
 
+// Public pages for Google Play & Android App Links
+Route::get('/privacy', [PublicPlayPagesController::class, 'privacy'])->name('public.privacy');
+Route::get('/verify/{code}', [PublicVerifyController::class, 'show'])->name('public.verify');
+Route::get('/delete-account', [PublicPlayPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
+Route::post('/delete-account/request-otp', [PublicPlayPagesController::class, 'requestDeleteOtp'])
+    ->middleware('throttle:otp-request')
+    ->name('public.delete-account.request-otp');
+Route::post('/delete-account', [PublicPlayPagesController::class, 'submitDeleteAccount'])
+    ->name('public.delete-account.submit');
+Route::get('/.well-known/assetlinks.json', [PublicPlayPagesController::class, 'assetLinks'])
+    ->name('public.assetlinks');
+
+// Public pages for Google Play & Android App Links
+Route::get('/privacy', [PublicPlayPagesController::class, 'privacy'])->name('public.privacy');
+Route::get('/verify/{code}', [PublicVerifyController::class, 'show'])->name('public.verify');
+Route::get('/delete-account', [PublicPlayPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
+Route::post('/delete-account/request-otp', [PublicPlayPagesController::class, 'requestDeleteOtp'])
+    ->middleware('throttle:otp-request')
+    ->name('public.delete-account.request-otp');
+Route::post('/delete-account', [PublicPlayPagesController::class, 'submitDeleteAccount'])
+    ->name('public.delete-account.submit');
+Route::get('/.well-known/assetlinks.json', [PublicPlayPagesController::class, 'assetLinks'])
+    ->name('public.assetlinks');
+
 // --- 2. Authenticated User Routes (Generic) ---
 Route::middleware(['auth'])->group(function () {
     // Laravel's default logout route
     Route::match(['get', 'post'], 'logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    Route::get('/staff-app', [StaffAppDownloadController::class, 'show'])->name('staff-app.download');
+    Route::get('/staff-app', [StaffAppDownloadController::class, 'show'])->name('staff-app.download');
 
     // Standard verified user routes
     Route::middleware(['verified'])->group(function () {
@@ -167,7 +195,7 @@ Route::middleware(['auth'])->group(function () {
 
     // College Admin Dashboard Routes
     Route::middleware(['auth', 'role:college-admin|super-admin'])->group(function () {
-        Route::get('/admin/dashboard/college-admin', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'index'])
+        Route::get('/admin/dashboard/college-admin', [CollegeAdminDashboardController::class, 'index'])
             ->name('admin.dashboard.college-admin');
         Route::get('/api/dashboard/payment-modes', [DashboardController::class, 'getPaymentModes']);
     });
@@ -182,6 +210,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
 
     // --- Dashboard & Core ---
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/daily-updates', [DailyUpdateWebController::class, 'index'])->name('daily-updates.index');
+    Route::post('/daily-updates', [DailyUpdateWebController::class, 'store'])->name('daily-updates.store');
+    Route::get('/daily-updates', [DailyUpdateWebController::class, 'index'])->name('daily-updates.index');
+    Route::post('/daily-updates', [DailyUpdateWebController::class, 'store'])->name('daily-updates.store');
     Route::get('/calendar', [UnifiedCalendarController::class, 'index'])->name('calendar.index');
     Route::post('follow-up-calendar/update', [UnifiedCalendarController::class, 'updateDate'])->name('follow-ups.update');
     Route::resource('academic-years', AcademicYearController::class);
@@ -194,12 +226,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
     Route::get('global-search', [GlobalSearchController::class, 'search'])->name('global-search');
 
     Route::prefix('notifications')->name('notifications.')->group(function () {
-        Route::get('/', [App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('index');
-        Route::get('/recent', [App\Http\Controllers\Admin\NotificationController::class, 'recent'])->name('recent');
-        Route::post('/mark-read', [App\Http\Controllers\Admin\NotificationController::class, 'markAsRead'])->name('mark-read');
-        Route::post('/mark-all-read', [App\Http\Controllers\Admin\NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
-        Route::get('/dashboard', [App\Http\Controllers\Admin\NotificationController::class, 'dashboard'])->name('user-dashboard');
-        Route::get('/settings', [App\Http\Controllers\Admin\NotificationController::class, 'settings'])->name('settings');
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::get('/recent', [NotificationController::class, 'recent'])->name('recent');
+        Route::post('/mark-read', [NotificationController::class, 'markAsRead'])->name('mark-read');
+        Route::post('/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
+        Route::get('/dashboard', [NotificationController::class, 'dashboard'])->name('user-dashboard');
+        Route::get('/settings', [NotificationController::class, 'settings'])->name('settings');
     });
 
     // --- Staff Activity Tracking (Super Admin Only) ---
@@ -267,7 +299,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
 
     });
 
-
     // Student API routes
     Route::prefix('api')->name('api.')->group(function () {
         Route::get('/students/{student}/unpaid-fees', [StudentController::class, 'getUnpaidFees'])
@@ -277,14 +308,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
 
     // End of Student/API section
 
-
     // --- Attendance Management ---
     Route::middleware(['permission:view attendance'])->group(function () {
         Route::prefix('attendance/single')->name('attendance.single.')->group(function () {
-            Route::get('/', [\App\Http\Controllers\Admin\Attendance\SingleAttendanceController::class, 'index'])->name('index');
-            Route::get('/students', [\App\Http\Controllers\Admin\Attendance\SingleAttendanceController::class, 'getStudents'])->name('students');
-            Route::get('/calendar', [\App\Http\Controllers\Admin\Attendance\SingleAttendanceController::class, 'getCalendar'])->name('calendar');
-            Route::post('/store', [\App\Http\Controllers\Admin\Attendance\SingleAttendanceController::class, 'store'])->name('store');
+            Route::get('/', [SingleAttendanceController::class, 'index'])->name('index');
+            Route::get('/students', [SingleAttendanceController::class, 'getStudents'])->name('students');
+            Route::get('/calendar', [SingleAttendanceController::class, 'getCalendar'])->name('calendar');
+            Route::post('/store', [SingleAttendanceController::class, 'store'])->name('store');
         });
 
     });
@@ -376,6 +406,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         Route::post('students/import', [StudentImportController::class, 'store'])->name('students.import.store');
         Route::get('students/import/sample', [StudentImportController::class, 'downloadSample'])->name('students.import.sample');
         Route::get('alumni', [AlumniController::class, 'index'])->name('alumni.index');
+        Route::post('alumni/{student}/approve', [AlumniController::class, 'approve'])->name('alumni.approve');
+        Route::post('alumni/{student}/reject', [AlumniController::class, 'reject'])->name('alumni.reject');
 
         // Import Log Routes
         Route::get('students/import-logs', [StudentImportController::class, 'importLogs'])->name('students.import-logs');
@@ -434,17 +466,21 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         Route::post('students/bulk-actions', [StudentController::class, 'bulkActions'])->name('students.bulk-actions');
 
         // Mentor Allocation & Group Routes
-        Route::get('mentor-allocations', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'index'])->name('mentor-allocations.index');
-        Route::post('mentor-allocations/assign', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'assign'])->name('mentor-allocations.assign');
-        Route::post('mentor-allocations/unassign', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'unassign'])->name('mentor-allocations.unassign');
-        Route::post('mentor-allocations/assign-group', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'assignGroup'])->name('mentor-allocations.assign-group');
-        Route::post('mentor-groups', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'storeGroup'])->name('mentor-groups.store');
-        Route::put('mentor-groups/{group}', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'updateGroup'])->name('mentor-groups.update');
-        Route::get('mentor-groups/{group}/export', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'exportGroupCsv'])->name('mentor-groups.export');
-        Route::get('mentor-allocations/escalations/export', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'exportEscalations'])->name('mentor-allocations.escalations.export');
-        Route::delete('mentor-groups/{group}', [\App\Http\Controllers\Admin\MentorAllocationController::class, 'destroyGroup'])->name('mentor-groups.destroy');
+        Route::get('mentor-allocations', [MentorAllocationController::class, 'index'])->name('mentor-allocations.index');
+        Route::post('mentor-allocations/assign', [MentorAllocationController::class, 'assign'])->name('mentor-allocations.assign');
+        Route::post('mentor-allocations/unassign', [MentorAllocationController::class, 'unassign'])->name('mentor-allocations.unassign');
+        Route::post('mentor-allocations/assign-group', [MentorAllocationController::class, 'assignGroup'])->name('mentor-allocations.assign-group');
+        Route::post('mentor-groups', [MentorAllocationController::class, 'storeGroup'])->name('mentor-groups.store');
+        Route::put('mentor-groups/{group}', [MentorAllocationController::class, 'updateGroup'])->name('mentor-groups.update');
+        Route::get('mentor-groups/{group}/export', [MentorAllocationController::class, 'exportGroupCsv'])->name('mentor-groups.export');
+        Route::get('mentor-allocations/escalations/export', [MentorAllocationController::class, 'exportEscalations'])->name('mentor-allocations.escalations.export');
+        Route::delete('mentor-groups/{group}', [MentorAllocationController::class, 'destroyGroup'])->name('mentor-groups.destroy');
 
         // ===== RESOURCE ROUTE MUST COME AFTER SPECIFIC ROUTES =====
+        Route::post('students/{student}/documents/{document}/review', [StudentController::class, 'reviewDocument'])
+            ->name('students.documents.review');
+        Route::post('students/{student}/reset-device', [StudentController::class, 'resetDevice'])
+            ->name('students.reset-device');
         Route::resource('students', StudentController::class);
 
         // ===== PARAMETERIZED ROUTES LAST =====
@@ -634,7 +670,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             Route::get('/export/reminders', [PaymentReminderController::class, 'export'])->name('export');
             Route::get('/reports/summary', [PaymentReminderController::class, 'summaryReport'])->name('reports.summary');
             Route::get('/reports/analytics', [PaymentReminderController::class, 'analytics'])->name('reports.analytics');
-            
+
             // Settings
             Route::get('/settings', [PaymentReminderSettingsController::class, 'index'])->name('settings.index');
             Route::put('/settings', [PaymentReminderSettingsController::class, 'update'])->name('settings.update');
@@ -647,8 +683,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         // Restore missing payment-defaulters route - Point to centralized analysis
         Route::get('payment-defaulters', [FeeCategoryAnalysisController::class, 'criticalDefaulters'])->name('payment-defaulters.index');
     });
-
-
 
     // ================================
     // TIMETABLE MANAGEMENT
@@ -765,24 +799,24 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         Route::get('reports/age', [AgeReportController::class, 'index'])->name('reports.age.index');
         Route::get('reports/address', [AddressReportController::class, 'index'])->name('reports.address.index');
         Route::get('reports/address/export', [AddressReportController::class, 'export'])->name('reports.address.export');
-        Route::get('reports/students', [\App\Http\Controllers\Admin\StudentReportController::class, 'index'])->name('reports.students.index');
-        Route::get('reports/students/export', [\App\Http\Controllers\Admin\StudentReportController::class, 'export'])->name('reports.students.export');
+        Route::get('reports/students', [StudentReportController::class, 'index'])->name('reports.students.index');
+        Route::get('reports/students/export', [StudentReportController::class, 'export'])->name('reports.students.export');
 
         Route::post('reports/referrals/{student}/mark-commission-paid', [ReferralReportController::class, 'markCommissionPaid'])
             ->name('reports.referrals.mark-commission-paid')
             ->where('student', '[0-9]+');
         Route::post('reports/referrals/bulk-pay', [ReferralReportController::class, 'bulkMarkCommissionPaid'])
             ->name('reports.referrals.bulk_pay');
-        Route::get('reports/certificates', [App\Http\Controllers\Admin\CertificateReportController::class, 'index'])->name('reports.certificates.index');
-        Route::post('reports/certificates/{student}/update-status', [App\Http\Controllers\Admin\CertificateReportController::class, 'updateStatus'])->name('reports.certificates.update-status');
+        Route::get('reports/certificates', [CertificateReportController::class, 'index'])->name('reports.certificates.index');
+        Route::post('reports/certificates/{student}/update-status', [CertificateReportController::class, 'updateStatus'])->name('reports.certificates.update-status');
     });
 
     // Advanced Student Analytics (Accessible via view reports or view analytics)
     Route::middleware(['role_or_permission:super-admin|view reports|view analytics|manage reports'])->prefix('analytics')->name('analytics.')->group(function () {
         Route::prefix('student')->name('student.')->group(function () {
-            Route::get('/', [App\Http\Controllers\Admin\StudentAnalyticsController::class, 'index'])->name('index');
-            Route::get('/lifecycle', [App\Http\Controllers\Admin\StudentAnalyticsController::class, 'lifecycle'])->name('lifecycle');
-            Route::get('/engagement', [App\Http\Controllers\Admin\StudentAnalyticsController::class, 'engagement'])->name('engagement');
+            Route::get('/', [StudentAnalyticsController::class, 'index'])->name('index');
+            Route::get('/lifecycle', [StudentAnalyticsController::class, 'lifecycle'])->name('lifecycle');
+            Route::get('/engagement', [StudentAnalyticsController::class, 'engagement'])->name('engagement');
         });
     });
 
@@ -800,6 +834,38 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             ->name('users.bulk-actions')->middleware('permission:manage users');
         Route::post('users/bulk-destroy', [UserController::class, 'bulkDestroy'])
             ->name('users.bulk-destroy')->middleware('permission:manage users');
+        Route::delete('users/{user}/devices/{device}', [UserController::class, 'revokeDevice'])
+            ->name('users.devices.revoke')->middleware('permission:manage users');
+        Route::post('users/{user}/toggle-call-sync', [UserController::class, 'toggleCallSync'])
+            ->name('users.toggle-call-sync')->middleware('permission:manage users');
+        Route::get('calls', [CallWebController::class, 'index'])
+            ->name('calls.index')->middleware('role:super-admin|admin|college-admin|staff');
+        Route::get('calls/{call}/recording', [CallWebController::class, 'recording'])
+            ->name('calls.recording')->middleware('role:super-admin|admin|college-admin|staff');
+        Route::post('users/{user}/toggle-call-sync', [UserController::class, 'toggleCallSync'])
+            ->name('users.toggle-call-sync')->middleware('permission:manage users');
+        Route::get('calls', [CallWebController::class, 'index'])
+            ->name('calls.index')->middleware('role:super-admin|admin|college-admin|staff');
+        Route::get('calls/{call}/recording', [CallWebController::class, 'recording'])
+            ->name('calls.recording')->middleware('role:super-admin|admin|college-admin|staff');
+        Route::prefix('learning')->name('learning.')->middleware('role:super-admin|admin|college-admin')->group(function () {
+            Route::get('/', [LearningAdminWebController::class, 'index'])->name('index');
+            Route::post('/courses', [LearningAdminWebController::class, 'storeCourse'])->name('courses.store');
+            Route::get('/courses/{course}', [LearningAdminWebController::class, 'show'])->name('show');
+            Route::post('/courses/{course}/publish', [LearningAdminWebController::class, 'togglePublish'])->name('courses.publish');
+            Route::post('/courses/{course}/modules', [LearningAdminWebController::class, 'storeModule'])->name('modules.store');
+            Route::post('/modules/{module}/lessons', [LearningAdminWebController::class, 'storeLesson'])->name('lessons.store');
+            Route::post('/lessons/{lesson}/ready', [LearningAdminWebController::class, 'markReady'])->name('lessons.ready');
+        });
+        Route::prefix('learning')->name('learning.')->middleware('role:super-admin|admin|college-admin')->group(function () {
+            Route::get('/', [LearningAdminWebController::class, 'index'])->name('index');
+            Route::post('/courses', [LearningAdminWebController::class, 'storeCourse'])->name('courses.store');
+            Route::get('/courses/{course}', [LearningAdminWebController::class, 'show'])->name('show');
+            Route::post('/courses/{course}/publish', [LearningAdminWebController::class, 'togglePublish'])->name('courses.publish');
+            Route::post('/courses/{course}/modules', [LearningAdminWebController::class, 'storeModule'])->name('modules.store');
+            Route::post('/modules/{module}/lessons', [LearningAdminWebController::class, 'storeLesson'])->name('lessons.store');
+            Route::post('/lessons/{lesson}/ready', [LearningAdminWebController::class, 'markReady'])->name('lessons.ready');
+        });
         Route::resource('users', UserController::class)->middleware('permission:manage users');
 
         Route::resource('roles', RoleController::class)->middleware('permission:manage roles');
@@ -876,8 +942,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             ->where('user', '[0-9]+');
         Route::delete('api-tokens/cleanup', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup');
 
-        Route::get('api-documentation', fn () => view('admin.api_documentation.index'))->name('api-documentation.index');
-        Route::get('api-docs/json', [App\Http\Controllers\Api\ApiDocumentationController::class, 'json'])->name('api-documentation.json');
+        Route::get('api-documentation', fn() => view('admin.api_documentation.index'))->name('api-documentation.index');
+        Route::get('api-docs/json', [ApiDocumentationController::class, 'json'])->name('api-documentation.json');
 
         Route::prefix('webhooks')->name('webhooks.')->group(function () {
             Route::get('/', [WebhookController::class, 'index'])->name('index');
@@ -918,11 +984,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         });
 
         // Dynamic Inbound Webhooks
-        Route::resource('inbound-webhooks', App\Http\Controllers\Admin\InboundWebhookController::class);
-        Route::get('inbound-webhooks/{inboundWebhook}/logs', [App\Http\Controllers\Admin\InboundWebhookController::class, 'logs'])->name('inbound-webhooks.logs');
-        Route::post('inbound-webhooks/{inboundWebhook}/mapping', [App\Http\Controllers\Admin\InboundWebhookController::class, 'updateMapping'])->name('inbound-webhooks.update-mapping');
-        Route::post('inbound-webhooks/{inboundWebhook}/toggle', [App\Http\Controllers\Admin\InboundWebhookController::class, 'toggle'])->name('inbound-webhooks.toggle');
-        Route::post('inbound-webhooks/bulk-action', [App\Http\Controllers\Admin\InboundWebhookController::class, 'bulkAction'])->name('inbound-webhooks.bulk-action');
+        Route::resource('inbound-webhooks', InboundWebhookController::class);
+        Route::get('inbound-webhooks/{inboundWebhook}/logs', [InboundWebhookController::class, 'logs'])->name('inbound-webhooks.logs');
+        Route::post('inbound-webhooks/{inboundWebhook}/mapping', [InboundWebhookController::class, 'updateMapping'])->name('inbound-webhooks.update-mapping');
+        Route::post('inbound-webhooks/{inboundWebhook}/toggle', [InboundWebhookController::class, 'toggle'])->name('inbound-webhooks.toggle');
+        Route::post('inbound-webhooks/bulk-action', [InboundWebhookController::class, 'bulkAction'])->name('inbound-webhooks.bulk-action');
 
         // Activity Log
         // Activity Log - REMOVE the 'admin.' prefix from ->name()
@@ -931,9 +997,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
     });
 
     // Debug Subject-Faculty Route
-    Route::get('/debug/subject-faculty/{subject}', function (\App\Models\Subject $subject) {
+    Route::get('/debug/subject-faculty/{subject}', function (Subject $subject) {
         $assigned = $subject->users;
-        $available = \App\Models\User::role('staff')->get();
+        $available = User::role('staff')->get();
 
         return response()->json([
             'subject' => $subject->name,
@@ -967,11 +1033,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
 
             if (class_exists('\App\Models\Webhook') && Schema::hasTable('webhooks')) {
                 $webhookStats = [
-                    'total_webhooks' => \App\Models\Webhook::count(),
-                    'active_webhooks' => \App\Models\Webhook::where('is_active', true)->count(),
-                    'recent_calls_24h' => \App\Models\WebhookCall::where('created_at', '>=', now()->subDay())->count(),
-                    'successful_calls_24h' => \App\Models\WebhookCall::where('created_at', '>=', now()->subDay())->where('success', true)->count(),
-                    'failed_webhooks' => \App\Models\Webhook::where('consecutive_failures', '>=', 3)->count(),
+                    'total_webhooks' => Webhook::count(),
+                    'active_webhooks' => Webhook::where('is_active', true)->count(),
+                    'recent_calls_24h' => WebhookCall::where('created_at', '>=', now()->subDay())->count(),
+                    'successful_calls_24h' => WebhookCall::where('created_at', '>=', now()->subDay())->where('success', true)->count(),
+                    'failed_webhooks' => Webhook::where('consecutive_failures', '>=', 3)->count(),
                 ];
                 $status['statistics'] = $webhookStats;
             }
@@ -980,7 +1046,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             foreach ($status as $category => $checks) {
                 if ($category !== 'statistics') {
                     foreach ($checks as $check => $result) {
-                        if (! $result) {
+                        if (!$result) {
                             $allGood = false;
                             break 2;
                         }
@@ -996,7 +1062,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
                 'timestamp' => now()->toIso8601String(),
             ], 200, [], JSON_PRETTY_PRINT);
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json([
                 'error' => 'Failed to check webhook status',
                 'message' => $e->getMessage(),
@@ -1168,7 +1234,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     // Attendance Settings Routes
     Route::prefix('attendance')->name('attendance.')->middleware(['role:super-admin|admin|college-admin|staff'])->group(function () {
         Route::get('/settings', [AttendanceSettingsController::class, 'index'])->name('settings');
-        Route::post('/settings/update', [App\Http\Controllers\Admin\AttendanceSettingsController::class, 'update'])->name('settings.update');
+        Route::post('/settings/update', [AttendanceSettingsController::class, 'update'])->name('settings.update');
         Route::get('/dashboard', [AttendanceSettingsController::class, 'dashboard'])->name('dashboard');
 
         // ETimeOffice Integration Routes
@@ -1255,7 +1321,7 @@ Route::prefix('admin/notifications')->name('admin.notifications.')->middleware([
         ->where('notification', '[0-9]+');
 
     Route::get('/admin-unread-count', function () {
-        $count = \App\Models\SystemNotification::getUnreadCountForUser(auth()->id());
+        $count = SystemNotification::getUnreadCountForUser(auth()->id());
 
         return response()->json(['count' => $count]);
     })->name('admin-unread-count');
@@ -1279,6 +1345,11 @@ Route::prefix('admin/notifications')->name('admin.notifications.')->middleware([
         Route::post('/settings/reset', [NotificationSettingsController::class, 'resetPreferences'])->name('settings.reset');
     });
 });
+
+Route::prefix('admin/announcements')->name('admin.announcements.')->middleware(['auth', 'permission:send announcements'])->group(function () {
+    Route::get('/', [AnnouncementWebController::class, 'index'])->name('index');
+    Route::post('/', [AnnouncementWebController::class, 'store'])->name('store');
+});
 /*
 |--------------------------------------------------------------------------
 |                            ROLE-SPECIFIC WEB ROUTES
@@ -1296,11 +1367,11 @@ Route::prefix('faculty')->name('faculty.')->middleware(['auth', 'role:faculty|st
 
 // Mentee Portal Routes (Universal: any staff/mentor can access their assigned mentees)
 Route::middleware(['auth'])->group(function () {
-    Route::get('my-mentees', [\App\Http\Controllers\MenteeController::class, 'index'])->name('my-mentees.index');
-    Route::get('my-mentees/{student}', [\App\Http\Controllers\MenteeController::class, 'show'])->name('my-mentees.show');
-    Route::post('my-mentees/{student}/notes', [\App\Http\Controllers\MenteeController::class, 'addNote'])->name('my-mentees.notes.store');
-    Route::post('my-mentees/{student}/escalate', [\App\Http\Controllers\MenteeController::class, 'toggleEscalation'])->name('my-mentees.escalate');
-    Route::post('my-availability', [\App\Http\Controllers\MenteeController::class, 'toggleAvailability'])->name('my-availability.toggle');
+    Route::get('my-mentees', [MenteeController::class, 'index'])->name('my-mentees.index');
+    Route::get('my-mentees/{student}', [MenteeController::class, 'show'])->name('my-mentees.show');
+    Route::post('my-mentees/{student}/notes', [MenteeController::class, 'addNote'])->name('my-mentees.notes.store');
+    Route::post('my-mentees/{student}/escalate', [MenteeController::class, 'toggleEscalation'])->name('my-mentees.escalate');
+    Route::post('my-availability', [MenteeController::class, 'toggleAvailability'])->name('my-availability.toggle');
 });
 
 // Student Routes
@@ -1323,12 +1394,8 @@ Route::prefix('student')->name('student.')->middleware(['auth', 'role:student'])
 */
 Route::prefix('api')->name('api.')->group(function () {
 
-    // V1 Public API
-    Route::prefix('v1')->name('v1.')->middleware(['auth:sanctum'])->group(function () {
-        Route::get('/test', [TestController::class, 'index'])->name('test');
-        Route::get('/profile', [TestController::class, 'profile'])->name('profile');
-
-        // Student API
+    // V1 Staff API (legacy endpoints moved out of /api/v1/ root)
+    Route::prefix('v1/staff')->name('v1.staff.')->middleware(['auth:sanctum', 'permission:manage students'])->group(function () {
         Route::get('/students/search', [ApiStudentController::class, 'search'])->name('students.search');
         Route::get('/students/{student}', [ApiStudentController::class, 'show'])
             ->name('students.show')
@@ -1336,16 +1403,8 @@ Route::prefix('api')->name('api.')->group(function () {
         Route::get('/students/{student}/dashboard', [StudentApiController::class, 'dashboard'])
             ->name('students.dashboard')
             ->where('student', '[0-9]+');
-
-
-        // Attendance API
-
-        // Admin-only API routes
-        Route::prefix('admin')->name('admin.')->middleware(['permission:manage students'])->group(function () {
-            Route::post('/students', [StudentApiController::class, 'store'])->name('students.store');
-            Route::get('/batches', [BatchController::class, 'apiGetStudents'])->name('batches.index');
-        });
-
+        Route::post('/students', [StudentApiController::class, 'store'])->name('students.store');
+        Route::get('/batches', [BatchController::class, 'apiGetStudents'])->name('batches.index');
     });
 
     // Dashboard API
@@ -1372,7 +1431,7 @@ Route::prefix('api')->name('api.')->group(function () {
     });
 
     // Batch Students API
-    Route::get('batches/{batch}/students', function (\App\Models\Batch $batch, Request $request) {
+    Route::get('batches/{batch}/students', function (Batch $batch, Request $request) {
         try {
             $date = $request->get('date', now()->format('Y-m-d'));
 
@@ -1383,7 +1442,7 @@ Route::prefix('api')->name('api.')->group(function () {
                 ->get();
 
             // Get existing attendance for this date and batch
-            $existingAttendance = \App\Models\Attendance\Attendance::where('batch_id', $batch->id)
+            $existingAttendance = Attendance::where('batch_id', $batch->id)
                 ->whereDate('attendance_date', $date)
                 ->pluck('status', 'student_id')
                 ->toArray();
@@ -1398,39 +1457,34 @@ Route::prefix('api')->name('api.')->group(function () {
                 ],
             ]);
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to load students: '.$e->getMessage(),
+                'message' => 'Failed to load students: ' . $e->getMessage(),
             ], 500);
         }
     })->name('admin.batches.students')->middleware(['auth', 'permission:manage attendance'])->where('batch', '[0-9]+');
 
     // Legacy API (Redirects)
     Route::middleware(['auth:sanctum'])->group(function () {
-        Route::get('/test', fn () => redirect()->route('api.v1.test'));
-        Route::get('/students/search', fn () => redirect()->route('api.v1.students.search'));
+        Route::get('/students/search', fn() => redirect()->route('api.v1.staff.students.search'));
     });
 
     // Server time for real-time sync
-    Route::get('/server-time', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'getServerTime'])
+    Route::get('/server-time', [CollegeAdminDashboardController::class, 'getServerTime'])
         ->name('server-time');
 
     // Dashboard data endpoints
-    Route::get('/college-admin/academic-metrics', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'academicMetrics'])
-        ->name('college-admin.academic-metrics');
+    Route::middleware(['auth', 'role:college-admin|super-admin'])->group(function () {
+        Route::get('/dashboard/my-payment-data', [CollegeAdminDashboardController::class, 'getMyPaymentData'])
+            ->name('dashboard.my-payment-data');
 
-    Route::get('/college-admin/enrollment-trends', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'enrollmentTrends'])
-        ->name('college-admin.enrollment-trends');
+        Route::get('/dashboard/my-activities', [CollegeAdminDashboardController::class, 'getMyActivitiesApi'])
+            ->name('dashboard.my-activities');
 
-    Route::get('/dashboard/my-payment-data', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'getMyPaymentData'])
-        ->name('dashboard.my-payment-data');
-
-    Route::get('/dashboard/my-activities', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'getMyActivitiesApi'])
-        ->name('dashboard.my-activities');
-
-    Route::get('/dashboard/attendance-data', [App\Http\Controllers\Api\CollegeAdminDashboardController::class, 'getAttendanceData'])
-        ->name('dashboard.attendance-data');
+        Route::get('/dashboard/attendance-data', [CollegeAdminDashboardController::class, 'getAttendanceData'])
+            ->name('dashboard.attendance-data');
+    });
 });
 
 // Payment History API
@@ -1450,7 +1504,7 @@ Route::middleware(['auth', 'permission:manage financials'])->group(function () {
                     'id' => $payment->id,
                     'receipt_number' => $payment->receipt_number,
                     'amount' => $payment->amount,
-                    'payment_date' => \Carbon\Carbon::parse($payment->payment_date)->format('d M Y'),
+                    'payment_date' => Carbon::parse($payment->payment_date)->format('d M Y'),
                     'payment_method' => $payment->payment_method,
                     'created_by' => $payment->createdBy ? $payment->createdBy->name : 'System',
                     'status' => $payment->status ?? 'completed',
@@ -1490,23 +1544,6 @@ if (app()->environment(['local', 'testing'])) {
     });
 }
 
-// Test route conflict debugging route
-Route::get('/test-route-conflict', function () {
-    try {
-        $request = \Illuminate\Http\Request::create('/attendance/analytics', 'GET');
-        $route = \Route::getRoutes()->match($request);
-
-        return response()->json([
-            'url_tested' => '/attendance/analytics',
-            'matched_route' => $route->uri(),
-            'matched_action' => $route->getActionName(),
-            'route_parameters' => $route->parameters(),
-            'is_conflict' => $route->uri() === 'attendance/{attendance}' ? 'YES - CONFLICT!' : 'No conflict',
-        ]);
-    } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()]);
-    }
-});
 Route::get('/admin/test-direct-sync', [AttendanceSettingsController::class, 'testDirectSync']);
 // Test lab generation route
 Route::get('/test-lab-generation', [TimetableController::class, 'testLabGeneration']);
@@ -1518,17 +1555,17 @@ Route::get('students/login', function () {
 
 Route::prefix('student')->name('student.')->group(function () {
     // Public/Guest
-    Route::get('/login', [App\Http\Controllers\StudentPortalController::class, 'loginPage'])->name('login');
-    Route::post('/authenticate', [App\Http\Controllers\StudentPortalController::class, 'authenticate'])->name('authenticate');
+    Route::get('/login', [StudentPortalController::class, 'loginPage'])->name('login');
+    Route::post('/authenticate', [StudentPortalController::class, 'authenticate'])->name('authenticate');
 
     // Auth Required
-    Route::match(['get', 'post'], '/logout', [App\Http\Controllers\StudentPortalController::class, 'logout'])->name('logout');
-    Route::get('/dashboard', [App\Http\Controllers\StudentPortalController::class, 'dashboard'])->name('dashboard');
-    Route::post('/request-update', [App\Http\Controllers\StudentPortalController::class, 'requestUpdate'])->name('request.update');
+    Route::match(['get', 'post'], '/logout', [StudentPortalController::class, 'logout'])->name('logout');
+    Route::get('/dashboard', [StudentPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/request-update', [StudentPortalController::class, 'requestUpdate'])->name('request.update');
 
     // AJAX Data endpoints
-    Route::get('/data/payments', [App\Http\Controllers\StudentPortalController::class, 'getPaymentData'])->name('data.payments');
-    Route::get('/data/attendance', [App\Http\Controllers\StudentPortalController::class, 'getAttendanceData'])->name('data.attendance');
+    Route::get('/data/payments', [StudentPortalController::class, 'getPaymentData'])->name('data.payments');
+    Route::get('/data/attendance', [StudentPortalController::class, 'getAttendanceData'])->name('data.attendance');
     Route::get('/refresh-csrf', function () {
         return response()->json(['token' => csrf_token()]);
     })->name('refresh-csrf');
@@ -1536,23 +1573,23 @@ Route::prefix('student')->name('student.')->group(function () {
 
 // Admin Student Request Moderation Routes
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/student-requests', [App\Http\Controllers\Admin\StudentRequestController::class, 'index'])->name('student-requests.index');
-    Route::post('/student-requests/{id}/action', [App\Http\Controllers\Admin\StudentRequestController::class, 'action'])->name('student-requests.action');
+    Route::get('/student-requests', [StudentRequestController::class, 'index'])->name('student-requests.index');
+    Route::post('/student-requests/{id}/action', [StudentRequestController::class, 'action'])->name('student-requests.action');
     // Preview Image Route
-    Route::get('/student-requests/{id}/preview', [App\Http\Controllers\Admin\StudentRequestController::class, 'preview'])->name('student-requests.preview');
+    Route::get('/student-requests/{id}/preview', [StudentRequestController::class, 'preview'])->name('student-requests.preview');
 
     // Student Portal Activity Logs
-    Route::get('/student-portal-logs', [App\Http\Controllers\Admin\StudentPortalLogsController::class, 'index'])->name('student-portal-logs.index');
-    Route::get('/student-portal-logs/dashboard', [App\Http\Controllers\Admin\StudentPortalLogsController::class, 'dashboard'])->name('student-portal-logs.dashboard');
-    Route::get('/student-portal-logs/export', [App\Http\Controllers\Admin\StudentPortalLogsController::class, 'export'])->name('student-portal-logs.export');
-    Route::get('/student-portal-logs/stats', [App\Http\Controllers\Admin\StudentPortalLogsController::class, 'getStats'])->name('student-portal-logs.stats');
-    Route::get('/student-portal-logs/{id}', [App\Http\Controllers\Admin\StudentPortalLogsController::class, 'show'])->name('student-portal-logs.show')->where('id', '[0-9]+');
+    Route::get('/student-portal-logs', [StudentPortalLogsController::class, 'index'])->name('student-portal-logs.index');
+    Route::get('/student-portal-logs/dashboard', [StudentPortalLogsController::class, 'dashboard'])->name('student-portal-logs.dashboard');
+    Route::get('/student-portal-logs/export', [StudentPortalLogsController::class, 'export'])->name('student-portal-logs.export');
+    Route::get('/student-portal-logs/stats', [StudentPortalLogsController::class, 'getStats'])->name('student-portal-logs.stats');
+    Route::get('/student-portal-logs/{id}', [StudentPortalLogsController::class, 'show'])->name('student-portal-logs.show')->where('id', '[0-9]+');
 });
 
 // Faculty Attendance Dashboard & Export Routes
 Route::prefix('admin/faculty-attendance')->name('admin.faculty-attendance.')->middleware(['auth', 'role:super-admin|college-admin|staff'])->group(function () {
-    Route::get('/', [App\Http\Controllers\Admin\FacultyAttendanceController::class, 'index'])->name('index');
-    Route::get('/export/{format}', [App\Http\Controllers\Admin\FacultyAttendanceController::class, 'export'])->name('export');
+    Route::get('/', [FacultyAttendanceController::class, 'index'])->name('index');
+    Route::get('/export/{format}', [FacultyAttendanceController::class, 'export'])->name('export');
 });
 
 /*
@@ -1560,15 +1597,15 @@ Route::prefix('admin/faculty-attendance')->name('admin.faculty-attendance.')->mi
 |                            PLACEMENT PORTAL
 |--------------------------------------------------------------------------
 */
-Route::get('placement-login', [\App\Http\Controllers\Admin\PlacementAuthController::class, 'showLoginForm'])->name('placement-officer.login');
-Route::post('placement-login', [\App\Http\Controllers\Admin\PlacementAuthController::class, 'login'])->name('placement-officer.login.submit');
-Route::post('placement-logout', [\App\Http\Controllers\Admin\PlacementAuthController::class, 'logout'])->name('placement-officer.logout');
+Route::get('placement-login', [PlacementAuthController::class, 'showLoginForm'])->name('placement-officer.login');
+Route::post('placement-login', [PlacementAuthController::class, 'login'])->name('placement-officer.login.submit');
+Route::post('placement-logout', [PlacementAuthController::class, 'logout'])->name('placement-officer.logout');
 
 Route::middleware(['auth'])->prefix('placement-portal')->name('placement-portal.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\Admin\PlacementController::class, 'index'])->name('index');
-    Route::put('update/{student}', [\App\Http\Controllers\Admin\PlacementController::class, 'update'])->name('update');
-    Route::post('bulk-update', [\App\Http\Controllers\Admin\PlacementController::class, 'bulkUpdate'])->name('bulk-update');
-    Route::get('export', [\App\Http\Controllers\Admin\PlacementController::class, 'export'])->name('export');
+    Route::get('/', [PlacementController::class, 'index'])->name('index');
+    Route::put('update/{student}', [PlacementController::class, 'update'])->name('update');
+    Route::post('bulk-update', [PlacementController::class, 'bulkUpdate'])->name('bulk-update');
+    Route::get('export', [PlacementController::class, 'export'])->name('export');
 });
 
 /*
@@ -1580,4 +1617,4 @@ Route::fallback(function () {
     abort(404);
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

@@ -381,6 +381,10 @@
             </div>
 
             <h6 class="font-weight-bold text-gray-800 mb-2 pl-1">Interaction History</h6>
+            @include('admin.calls._entity_calls', [
+                'linkableType' => \App\Models\Enquiry::class,
+                'linkableId' => $enquiry->id,
+            ])
             <div class="timeline-container-modal">
                 @if($timeline->count() > 0)
 <ul class="list-unstyled" id="modalTimelineList">
