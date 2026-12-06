@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Setting;
 use App\Models\SystemNotification;
 use Carbon\Carbon;
 use Illuminate\Foundation\Inspiring;
@@ -61,7 +62,7 @@ if (! function_exists('logSchedulerActivity')) {
                 ]);
             }
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('Scheduler logging failed', [
                 'command' => $command,
                 'error' => $e->getMessage(),
@@ -102,7 +103,7 @@ if (! function_exists('checkSystemHealth')) {
                 $health['status'] = 'warning';
             }
 
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $health['status'] = 'error';
             $health['issues'][] = 'Health check failed: '.$e->getMessage();
         }
@@ -233,7 +234,7 @@ Schedule::call(function () {
         $backupEnabled = '1'; // Default to enabled
         try {
             if (class_exists('App\Models\Setting')) {
-                $backupEnabled = \App\Models\Setting::where('key', 'auto_backup')->value('value') ?? '1';
+                $backupEnabled = Setting::where('key', 'auto_backup')->value('value') ?? '1';
             } else {
                 $backupEnabled = DB::table('settings')->where('key', 'auto_backup')->value('value') ?? '1';
             }
@@ -516,7 +517,7 @@ Schedule::call(function () {
         $gdriveEnabled = '0';
         try {
             if (class_exists('App\Models\Setting')) {
-                $gdriveEnabled = \App\Models\Setting::where('key', 'backup_gdrive_enabled')->value('value') ?? '0';
+                $gdriveEnabled = Setting::where('key', 'backup_gdrive_enabled')->value('value') ?? '0';
             } else {
                 $gdriveEnabled = DB::table('settings')->where('key', 'backup_gdrive_enabled')->value('value') ?? '0';
             }
@@ -708,7 +709,7 @@ Schedule::call(function () {
         $retentionDays = 30; // Default retention
         try {
             if (class_exists('App\Models\Setting')) {
-                $retentionDays = (int) \App\Models\Setting::where('key', 'backup_retention_days')->value('value') ?? 30;
+                $retentionDays = (int) Setting::where('key', 'backup_retention_days')->value('value') ?? 30;
             } else {
                 $retentionDays = (int) DB::table('settings')->where('key', 'backup_retention_days')->value('value') ?? 30;
             }
@@ -821,7 +822,7 @@ Schedule::command('etimeoffice:auto-sync', ['--range=today'])
         // Only run if ETimeOffice is enabled in settings
         try {
             if (class_exists('App\Models\Setting')) {
-                return \App\Models\Setting::where('key', 'etimeoffice_enabled')->value('value') === '1';
+                return Setting::where('key', 'etimeoffice_enabled')->value('value') === '1';
             } else {
                 return DB::table('settings')->where('key', 'etimeoffice_enabled')->value('value') === '1';
             }
@@ -881,7 +882,7 @@ Schedule::call(function () {
     // Optional: Force clean very old notifications (e.g., 30 days) even if unread
     SystemNotification::where('created_at', '<', now()->subDays(30))->delete();
 
-    \Illuminate\Support\Facades\Log::info("Cleaned up $deleted old notifications.");
+    Log::info("Cleaned up $deleted old notifications.");
 
 })->dailyAt('04:00');
 
@@ -918,13 +919,13 @@ Schedule::call(function () {
 */
 Schedule::command('attendance:faculty-summary morning')
     ->dailyAt('11:00')
-    ->skip(fn() => now()->isSunday())
+    ->skip(fn () => now()->isSunday())
     ->name('faculty-attendance-morning')
     ->description('Morning faculty attendance summary');
 
 Schedule::command('attendance:faculty-summary evening')
     ->dailyAt('18:00')
-    ->skip(fn() => now()->isSunday())
+    ->skip(fn () => now()->isSunday())
     ->name('faculty-attendance-evening')
     ->description('Evening faculty check-out summary');
 
@@ -933,3 +934,33 @@ Schedule::command('attendance:faculty-summary-monthly')
     ->name('faculty-attendance-monthly')
     ->description('Monthly faculty attendance summary');
 
+Schedule::command('attendance:faculty-missing-alerts')
+    ->everyFifteenMinutes()
+    ->timezone('Asia/Kolkata')
+    ->name('faculty-missing-attendance-alerts')
+    ->description('Notify faculty when attendance is not marked 15 minutes after class');
+
+Schedule::command('mentors:absent-streak-alerts')
+    ->dailyAt('18:30')
+    ->timezone('Asia/Kolkata')
+    ->skip(fn () => now('Asia/Kolkata')->isSunday())
+    ->name('mentee-absent-streak-alerts')
+    ->description('Notify mentors when a mentee is absent 3 consecutive classes');
+
+Schedule::command('mentoring:send-reminders')
+    ->everyFifteenMinutes()
+    ->timezone('Asia/Kolkata')
+    ->name('mentoring-session-reminders')
+    ->description('Send push reminders 1 hour before mentoring sessions');
+
+Schedule::command('calls:purge-recordings')
+    ->dailyAt('02:30')
+    ->timezone('Asia/Kolkata')
+    ->name('purge-expired-call-recordings')
+    ->description('Delete call recordings past their 6-month retention window');
+
+Schedule::command('announcements:send-due')
+    ->everyMinute()
+    ->timezone('Asia/Kolkata')
+    ->name('send-scheduled-announcements')
+    ->description('Dispatch scheduled push announcements whose send_at timestamp has passed');

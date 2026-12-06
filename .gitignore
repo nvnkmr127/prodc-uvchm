@@ -1,5 +1,6 @@
 # Environment
 .env
+.env.testing
 .env.backup
 .env.production
 .env.local
@@ -89,3 +90,9 @@ composer.lock.backup
 .phpstan.cache/
 .phpstan.result.cache
 .phpunit.cache/
+
+# Mobile
+mobile/node_modules
+mobile/**/android/app/build
+*.keystore
+google-services.json

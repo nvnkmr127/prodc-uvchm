@@ -74,7 +74,7 @@ What has to be true, besides features, before the app goes on the Play Store.
 | 3 | WhatsApp templates rejected or delayed by Meta | Medium | Medium | Submit 2 weeks early; FCM + SMS fallback for OTP |
 | 4 | OpenRouter free model removed or throttled | High | Low | Feature works without AI; model fallback list; optional paid cap |
 | 5 | Play Store rejection (data safety, deletion flow, offline payment wording) | Medium | Medium | Compliance checklist above; closed-testing track first |
-| 6 | Parent logs in as student (existing portal accepts `father_mobile`) | **Exists today** | Medium | Separate parent tokens in v1; restrict portal login to `student_mobile` |
+| 6 | Parent logs in as student (existing portal accepts `father_mobile`) | **Exists today** | Medium | Separate parent tokens in v1 (`student_mobile` only for student API tokens); keep existing web portal allowing `father_mobile` as today |
 | 7 | Single Laravel developer becomes a bottleneck | Medium | High | API contract ([05](./05-api-auth-and-data-model.md)) agreed up front so frontend can work against mocks |
 | 8 | Device-lock support load annoys students | Medium | Low | 1 self-service change per 30 days; admin reset screen |
 | 9 | Hard-coded 75% threshold missed in one place → inconsistent reports | Medium | Medium | Replace all ~8 occurrences with `Setting::get()` in Phase 1, covered by tests |

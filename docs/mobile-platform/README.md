@@ -29,6 +29,7 @@ Build a unified digital campus connecting UVCHM's **existing Laravel 11 ERP** (`
 | [09-push-notifications.md](./09-push-notifications.md) | **Push notifications for both apps**: copy of Ridhzo's FCM sender and Expo push client, every event and who gets it, Android channels, quiet hours, preferences, push vs WhatsApp rules, endpoints, build plan |
 | [10-prd.md](./10-prd.md) | **PRD**: problem, goals and metrics, users, scope, requirement IDs (BE, STU, PAR, LRN, STF, NFR) linked to the detail docs, release plan, dependencies, open decisions with build defaults |
 | [11-build-plan.md](./11-build-plan.md) | **Build plan for the AI coding agent (Antigravity)**: ordered tasks from the security fixes to Phase 8, each with what to do, what it needs and when it is done. Agent rules in [`/AGENTS.md`](../../AGENTS.md), workflow `/build-task` |
+| [12-web-changes.md](./12-web-changes.md) | **Web changes** needed for the apps: security fixes, changes to existing admin screens (settings, users, student profile tabs), new web admin screens (calls, learning content, announcements), public pages Play requires, server setup — each mapped to a build task |
 | [06-quality-compliance-and-risks.md](./06-quality-compliance-and-risks.md) | Testing strategy & coverage gates, DPDP / Play Store / WhatsApp compliance, performance targets, operations, risk register |
 
 ---

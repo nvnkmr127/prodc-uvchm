@@ -34,7 +34,7 @@ Parent:   POST /api/v1/auth/parent/request-otp {mobile}
           Every parent request sends X-Student-Id; server checks it is linked to that phone.
 ```
 
-> **Fix the existing portal too:** `StudentPortalController::authenticate` accepts `father_mobile`, so a parent can log in **as** the student today. The new API must not copy this. Parents get their own read-only parent token.
+> **Existing web portal:** `StudentPortalController::authenticate` continues to accept both `student_mobile` and `father_mobile` as today (do not change web portal login). The new mobile API does not copy this: student tokens (T1.7) use `student_mobile` only, and parents get their own read-only parent token (T1.8).
 
 ### Schema changes for auth
 | Table | Change |

@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\StudentFee;
 use App\Services\ComponentPaymentReminderService;
 // ✅ CHANGED: Replaced Invoice model with StudentFee
+use App\Services\Push\StudentParentAlertService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -148,6 +149,14 @@ class EnhancedPaymentReminders extends Command
                     );
 
                     if ($result['success']) {
+                        app(StudentParentAlertService::class)->feeDue(
+                            $student,
+                            $urgentFee->due_date->format('d M Y')
+                        );
+                        app(StudentParentAlertService::class)->feeDue(
+                            $student,
+                            $urgentFee->due_date->format('d M Y')
+                        );
                         $sent++;
                     } else {
                         $failed++;

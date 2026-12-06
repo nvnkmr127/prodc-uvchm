@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Admission;
 use App\Models\Student;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -54,6 +55,18 @@ class StudentRequestController extends Controller
                 Storage::delete($profileRequest->proof_file);
             }
 
+            $student = Student::find($profileRequest->student_id);
+            if ($student) {
+                app(NotificationService::class)->notify(
+                    $student,
+                    'profile_request_reviewed',
+                    'Profile update rejected',
+                    'Your profile update request was rejected.'.($request->comment ? " Reason: {$request->comment}" : ''),
+                    ['request_id' => $id, 'status' => 'rejected'],
+                    'account',
+                );
+            }
+
             return back()->with('success', 'Request rejected.');
         }
 
@@ -67,7 +80,7 @@ class StudentRequestController extends Controller
 
                 // If admission record is missing, try to find it by email and link it
                 if (! $admission && $student->email) {
-                    $admission = \App\Models\Admission::where('email', $student->email)->first();
+                    $admission = Admission::where('email', $student->email)->first();
                     if ($admission) {
                         $student->admission_id = $admission->id;
                         $student->save();
@@ -131,6 +144,17 @@ class StudentRequestController extends Controller
                 'processed_by' => auth()->id(),
                 'processed_at' => now(),
             ]);
+
+            if ($student) {
+                app(NotificationService::class)->notify(
+                    $student,
+                    'profile_request_reviewed',
+                    'Profile update approved',
+                    'Your profile update request has been approved.',
+                    ['request_id' => $id, 'status' => 'approved'],
+                    'account',
+                );
+            }
 
             return back()->with('success', 'Request approved and data updated.');
         }

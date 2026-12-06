@@ -7,8 +7,10 @@ use App\Models\Setting;
 use App\Models\Webhook;
 use App\Models\WebhookCall;
 use App\Services\Attendance\AttendanceService;
+use App\Services\Push\StudentParentAlertService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -131,6 +133,15 @@ class SendDailyAbsentAlerts extends Command
                     Log::channel('attendance-webhook')->error("  -> Webhook failed for student $studentName: ".$e->getMessage());
                 }
             }
+
+            if (is_numeric($studentId)) {
+                app(StudentParentAlertService::class)->absentToday((int) $studentId);
+            }
+
+            if (is_numeric($studentId)) {
+                app(StudentParentAlertService::class)->absentToday((int) $studentId);
+            }
+
             $bar->advance();
         }
 
@@ -176,7 +187,7 @@ class SendDailyAbsentAlerts extends Command
 
             // If it's a generic connection error, status remains 0.
             // If it's a request exception with response (from throw()), get status.
-            if ($e instanceof \Illuminate\Http\Client\RequestException && $e->response) {
+            if ($e instanceof RequestException && $e->response) {
                 $status = $e->response->status();
                 $responseBody = $e->response->body();
             }

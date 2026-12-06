@@ -13,7 +13,7 @@
 ## 1. Problem
 
 UVCHM runs on a Laravel 11 ERP that only works in a desktop browser:
-* **Students** can't see their attendance, fees, timetable or class updates on their phones, and the web student portal accepts the father's mobile number as a student login.
+* **Students** can't see their attendance, fees, timetable or class updates on their phones (note: the web student portal continues accepting both `student_mobile` and `father_mobile`, and existing student/parent finance and attendance logic must not be modified).
 * **Parents** hear about absences and dues only through WhatsApp messages, and can't check anything themselves.
 * **Faculty and office staff** must be at a computer to mark attendance, follow up on enquiries, approve leave or take payments. Calls with parents and enquiries leave no record in the ERP.
 * **Paid course content** (videos, textbooks) has no protected way to reach students.

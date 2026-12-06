@@ -3,9 +3,15 @@
 namespace App\Services;
 
 use App\Events\RealTimeNotification;
+use App\Jobs\SendPush;
+use App\Models\NotificationPreference;
 use App\Models\Setting;
 use App\Models\SystemNotification;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class NotificationService
 {
@@ -413,6 +419,120 @@ class NotificationService
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Create an in-app inbox notification and queue a mobile push after commit.
+     *
+     * @param  iterable<int, Model>|Model  $recipients
+     * @param  array<string, scalar|null>  $data
+     */
+    public function notify(
+        iterable|Model $recipients,
+        string $type,
+        string $title,
+        string $body,
+        array $data = [],
+        string $channel = 'account',
+        ?string $category = null,
+        bool $mobilePush = true,
+    ): void {
+        $recipientList = $recipients instanceof Model ? [$recipients] : $recipients;
+        $category ??= $channel;
+
+        foreach ($recipientList as $recipient) {
+            if (! $recipient instanceof Model) {
+                continue;
+            }
+
+            $notificationId = (string) Str::uuid();
+            $payload = array_merge($data, [
+                'type' => $type,
+                'title' => $title,
+                'body' => $body,
+                'channel' => $channel,
+                'recipient_type' => $recipient->getMorphClass(),
+                'recipient_id' => $recipient->getKey(),
+            ]);
+
+            DatabaseNotification::create([
+                'id' => $notificationId,
+                'type' => $type,
+                'notifiable_type' => $recipient->getMorphClass(),
+                'notifiable_id' => $recipient->getKey(),
+                'data' => $payload,
+                'read_at' => null,
+            ]);
+
+            if (! $mobilePush || ! $this->isPushEnabledFor($recipient, $category)) {
+                continue;
+            }
+
+            $importance = (string) config("push.channels.{$channel}.importance", 'default');
+            $priority = $importance === 'high' ? 'high' : 'normal';
+            $unreadCount = DatabaseNotification::query()
+                ->where('notifiable_type', $recipient->getMorphClass())
+                ->where('notifiable_id', $recipient->getKey())
+                ->whereNull('read_at')
+                ->count();
+
+            $pushData = array_merge($payload, ['notification_id' => $notificationId]);
+            $job = SendPush::dispatch(
+                $recipient->getMorphClass(),
+                (int) $recipient->getKey(),
+                $title,
+                $body,
+                $pushData,
+                $channel,
+                $priority,
+                $unreadCount,
+                $type,
+            )->afterCommit();
+
+            $delayUntil = $this->quietHoursReleaseTime($channel);
+            if ($delayUntil !== null) {
+                $job->delay($delayUntil);
+            }
+        }
+    }
+
+    private function isPushEnabledFor(Model $recipient, string $category): bool
+    {
+        $unmutable = config('push.unmutable_categories', []);
+        if (in_array($category, $unmutable, true)) {
+            return true;
+        }
+
+        $enabled = NotificationPreference::query()
+            ->where('notifiable_type', $recipient->getMorphClass())
+            ->where('notifiable_id', $recipient->getKey())
+            ->where('notification_type', 'push')
+            ->where('category', $category)
+            ->value('enabled');
+
+        return $enabled === null ? true : (bool) $enabled;
+    }
+
+    private function quietHoursReleaseTime(string $channel): ?Carbon
+    {
+        $exempt = config('push.quiet_hours.exempt_channels', ['urgent', 'alerts']);
+        if (in_array($channel, $exempt, true)) {
+            return null;
+        }
+
+        $tz = (string) config('push.quiet_hours.timezone', 'Asia/Kolkata');
+        $now = now($tz);
+        $hour = $now->hour;
+
+        if ($hour >= 21) {
+            return $now->copy()->addDay()->setTime(7, 0);
+        }
+
+        if ($hour < 7) {
+            return $now->copy()->setTime(7, 0);
+        }
+
+        return null;
     }
 }
 

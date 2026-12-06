@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "UVCHM Staff",
+    "slug": "uvchm-staff",
+    "version": "1.0.0",
+    "scheme": "uvchm-staff",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.uvchm.staff",
+      "versionCode": 1
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-local-authentication"
+    ]
+  }
+}

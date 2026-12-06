@@ -14,6 +14,7 @@ use App\Models\StudentConcession;
 use App\Models\StudentFee;
 use App\Services\AcademicYearService;
 use App\Services\ComponentPaymentService;
+use App\Services\Push\StudentParentAlertService;
 use App\Services\UnifiedIdentifierService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -713,6 +714,10 @@ class ComponentPaymentController extends Controller
                 // Commit transaction
                 DB::commit();
                 \Log::info('Payment transaction completed successfully', ['payment_id' => $payment->id]);
+
+                app(StudentParentAlertService::class)->paymentRecorded($student, $receiptNumber);
+
+                app(StudentParentAlertService::class)->paymentRecorded($student, $receiptNumber);
 
                 return redirect()
                     ->route('admin.students.show', $student->id)

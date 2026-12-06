@@ -51,9 +51,24 @@
                             @endif
                         </td>
                         <td>
+                            <span class="badge badge-{{ $alumnus->alumni_status === 'approved' ? 'success' : ($alumnus->alumni_status === 'rejected' ? 'danger' : 'secondary') }}">
+                                {{ $alumnus->alumni_status ?? 'pending' }}
+                            </span>
                             <a href="{{ route('admin.students.edit', $alumnus) }}" class="btn btn-warning btn-sm" title="Update Alumni Info">
                                 <i class="fas fa-edit"></i> Update Info
                             </a>
+                            @if($alumnus->alumni_status !== 'approved')
+                                <form method="POST" action="{{ route('admin.alumni.approve', $alumnus) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                                </form>
+                            @endif
+                            @if($alumnus->alumni_status !== 'rejected')
+                                <form method="POST" action="{{ route('admin.alumni.reject', $alumnus) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                     @empty
