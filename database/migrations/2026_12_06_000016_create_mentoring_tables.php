@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('mentoring_slots', function (Blueprint $table) {
             $table->id();
             $table->foreignId('mentor_id')->constrained('users')->cascadeOnDelete();
-            $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->unsignedSmallInteger('capacity')->default(1);
             $table->string('mode', 20)->default('in_person');
             $table->string('notes', 255)->nullable();

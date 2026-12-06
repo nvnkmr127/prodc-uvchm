@@ -53,8 +53,8 @@ return new class extends Migration
             $table->foreignId('course_id')->constrained('learning_courses')->restrictOnDelete();
             $table->foreignId('unlocked_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('payment_reference', 120)->nullable();
-            $table->timestamp('starts_at');
-            $table->timestamp('expires_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('expires_at');
             $table->timestamps();
 
             $table->index(['owner_type', 'owner_id', 'course_id'], 'learning_enrollments_owner_course_idx');
