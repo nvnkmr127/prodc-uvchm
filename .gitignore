@@ -96,3 +96,6 @@ mobile/node_modules
 mobile/**/android/app/build
 *.keystore
 google-services.json
+
+# Data exports
+affected_parents_nov19.csv
