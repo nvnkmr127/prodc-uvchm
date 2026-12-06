@@ -16,10 +16,14 @@ use App\Http\Controllers\Api\V1\StudentCertificateController;
 use App\Http\Controllers\Api\V1\StudentDailyUpdateController;
 use App\Http\Controllers\Api\V1\StudentDocumentController;
 use App\Http\Controllers\Api\V1\StudentFeesController;
+use App\Http\Controllers\Api\V1\StudentInterviewController;
+
 use App\Http\Controllers\Api\V1\StudentMentoringController;
 use App\Http\Controllers\Api\V1\StudentOjtController;
 use App\Http\Controllers\Api\V1\StudentPlacementController;
+use App\Http\Controllers\Api\V1\StudentPracticeController;
 use App\Http\Controllers\Api\V1\StudentProfileController;
+use App\Http\Controllers\Api\V1\StudentQuizController;
 use App\Http\Controllers\Api\V1\StudentResumeController;
 use App\Http\Controllers\Api\V1\StudentTimetableController;
 use App\Http\Responses\ApiResponse;
@@ -89,6 +93,8 @@ Route::middleware(['auth:sanctum', 'abilities:student', 'throttle:api-v1-read'])
     Route::get('/applications/{application}/offer', [StudentPlacementController::class, 'offerUrl'])->name('applications.offer');
     Route::get('/readiness-score', [StudentPlacementController::class, 'readinessScore'])->name('readiness-score');
     Route::get('/resume', [StudentResumeController::class, 'show'])->name('resume.show');
+    Route::get('/interviews/{interview}', [StudentInterviewController::class, 'show'])->name('interviews.show');
+    Route::get('/practice/summary', [StudentPracticeController::class, 'summary'])->name('practice.summary');
 });
 
 Route::middleware(['auth:sanctum', 'abilities:student'])->group(function () {
@@ -103,6 +109,9 @@ Route::middleware(['auth:sanctum', 'abilities:student'])->group(function () {
     Route::put('/resume', [StudentResumeController::class, 'update'])->name('resume.update');
     Route::post('/resume/polish', [StudentResumeController::class, 'polish'])->name('resume.polish');
     Route::post('/resume/render', [StudentResumeController::class, 'render'])->name('resume.render');
+    Route::post('/interviews', [StudentInterviewController::class, 'store'])->name('interviews.store');
+    Route::post('/interviews/{interview}/answer', [StudentInterviewController::class, 'answer'])->name('interviews.answer');
+    Route::post('/interviews/{interview}/finish', [StudentInterviewController::class, 'finish'])->name('interviews.finish');
 });
 
 Route::middleware(['auth:sanctum', 'abilities:parent', 'throttle:api-v1-read'])->group(function () {
@@ -151,11 +160,14 @@ Route::middleware(['auth:sanctum', 'ability:student,learner', 'throttle:api-v1-r
     Route::get('/lessons/{lesson}/playback', [LearningContentController::class, 'playback'])->name('lessons.playback');
     Route::get('/certificates', [StudentCertificateController::class, 'index'])->name('certificates.index');
     Route::get('/certificates/{certificate}/url', [StudentCertificateController::class, 'url'])->name('certificates.url');
+    Route::get('/quizzes/history', [StudentQuizController::class, 'history'])->name('quizzes.history');
 });
 
 Route::middleware(['auth:sanctum', 'ability:student,learner'])->group(function () {
     Route::post('/courses/{course}/request', [LearningCourseController::class, 'requestPurchase'])->name('courses.request');
     Route::post('/lessons/{lesson}/progress', [LearningCourseController::class, 'updateProgress'])->name('lessons.progress');
+    Route::post('/quizzes', [StudentQuizController::class, 'store'])->name('quizzes.store');
+    Route::post('/quizzes/{quiz}/submit', [StudentQuizController::class, 'submit'])->name('quizzes.submit');
 });
 
 Route::middleware(['auth:sanctum', 'ability:student,learner', 'throttle:content-key'])->group(function () {

@@ -1,0 +1,382 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\InterviewSession;
+use App\Models\InterviewTurn;
+use App\Models\LearningLesson;
+use App\Models\LearningProgress;
+use App\Models\LessonQuestion;
+use App\Models\QuizAttempt;
+use App\Models\QuizAttemptAnswer;
+use App\Models\Student;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class AiPracticeService
+{
+    private const QUIZ_SIZE = 10;
+    private const INTERVIEW_LIMIT_PER_MONTH = 4;
+
+    public function buildQuiz(Model $owner): QuizAttempt
+    {
+        $watchedLessonIds = $this->watchedLessonIds($owner);
+
+        if ($watchedLessonIds->isEmpty()) {
+            throw new RuntimeException('Watch at least one lesson before taking a quiz.');
+        }
+
+        $questions = $this->pickQuestions($owner, $watchedLessonIds);
+
+        if ($questions->isEmpty()) {
+            throw new RuntimeException('No approved questions available for your watched lessons.');
+        }
+
+        $attempt = QuizAttempt::create([
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+            'lesson_ids' => $watchedLessonIds->values()->all(),
+            'max_score' => $questions->count(),
+        ]);
+
+        foreach ($questions as $q) {
+            QuizAttemptAnswer::create([
+                'quiz_attempt_id' => $attempt->id,
+                'question_id' => $q->id,
+            ]);
+        }
+
+        return $attempt->load('answers.question');
+    }
+
+    /**
+     * @param  array<int, string|null>  $responses  question_id => response
+     */
+    public function submitQuiz(QuizAttempt $attempt, array $responses): QuizAttempt
+    {
+        if ($attempt->submitted_at !== null) {
+            throw new RuntimeException('Quiz already submitted.');
+        }
+
+        $score = 0;
+
+        foreach ($attempt->answers()->with('question')->get() as $answer) {
+            $response = $responses[$answer->question_id] ?? null;
+            $answer->response = $response;
+
+            if ($answer->question->type === 'mcq') {
+                $answer->is_correct = $response !== null
+                    && strtolower(trim((string) $response)) === strtolower(trim($answer->question->answer));
+                $answer->ai_score = $answer->is_correct ? 1 : 0;
+            } else {
+                $grading = $this->gradeShortAnswer($answer->question, (string) $response);
+                $answer->ai_score = $grading['score'];
+                $answer->ai_feedback = $grading['feedback'];
+                $answer->is_correct = $grading['score'] >= 3;
+            }
+
+            if ($answer->is_correct) {
+                $score++;
+            }
+
+            $answer->save();
+        }
+
+        $attempt->update(['score' => $score, 'submitted_at' => now()]);
+
+        return $attempt->fresh()->load('answers.question');
+    }
+
+    public function startInterview(Student $student, string $role, int $minutes): InterviewSession
+    {
+        $thisMonth = now()->startOfMonth();
+        $count = InterviewSession::where('student_id', $student->id)
+            ->where('created_at', '>=', $thisMonth)
+            ->count();
+
+        if ($count >= self::INTERVIEW_LIMIT_PER_MONTH) {
+            throw new RuntimeException('Monthly interview limit reached ('. self::INTERVIEW_LIMIT_PER_MONTH .').');
+        }
+
+        $watchedLessonIds = $this->watchedLessonIds($student);
+
+        $session = InterviewSession::create([
+            'student_id' => $student->id,
+            'role' => $role,
+            'minutes' => $minutes,
+            'lesson_ids' => $watchedLessonIds->values()->all(),
+            'status' => 'active',
+            'model' => (string) config('services.openrouter.model'),
+            'started_at' => now(),
+        ]);
+
+        $firstQuestion = $this->generateInterviewQuestion($session, null);
+
+        InterviewTurn::create([
+            'interview_session_id' => $session->id,
+            'position' => 1,
+            'question' => $firstQuestion,
+        ]);
+
+        return $session->load('turns');
+    }
+
+    public function answerInterview(InterviewSession $session, string $answer): InterviewTurn
+    {
+        if ($session->status !== 'active') {
+            throw new RuntimeException('Interview is not active.');
+        }
+
+        $currentTurn = $session->turns()->whereNull('answer')->orderBy('position')->first();
+
+        if (! $currentTurn) {
+            throw new RuntimeException('No pending question.');
+        }
+
+        $currentTurn->update(['answer' => $answer]);
+
+        $nextQuestion = $this->generateInterviewQuestion($session, $answer);
+
+        $nextTurn = InterviewTurn::create([
+            'interview_session_id' => $session->id,
+            'position' => $currentTurn->position + 1,
+            'question' => $nextQuestion,
+        ]);
+
+        return $nextTurn;
+    }
+
+    public function finishInterview(InterviewSession $session): InterviewSession
+    {
+        if ($session->status !== 'active') {
+            throw new RuntimeException('Interview is not active.');
+        }
+
+        $turns = $session->turns()->whereNotNull('answer')->get();
+        $scoring = $this->scoreInterview($session, $turns);
+
+        $session->update([
+            'status' => 'finished',
+            'scores' => $scoring['scores'],
+            'summary' => $scoring['summary'],
+            'tokens_used' => $session->tokens_used + ($scoring['tokens'] ?? 0),
+            'finished_at' => now(),
+        ]);
+
+        foreach ($scoring['turn_feedback'] as $turnId => $fb) {
+            InterviewTurn::where('id', $turnId)->update([
+                'feedback' => $fb['feedback'],
+                'score' => $fb['score'],
+            ]);
+        }
+
+        return $session->fresh()->load('turns');
+    }
+
+    /**
+     * @return array{quizzes_taken: int, avg_quiz_score: float, interviews_done: int, interviews_this_month: int, avg_interview_score: float|null}
+     */
+    public function summary(Model $owner): array
+    {
+        $quizzes = QuizAttempt::where('owner_type', $owner->getMorphClass())
+            ->where('owner_id', $owner->getKey())
+            ->whereNotNull('submitted_at');
+
+        $quizCount = $quizzes->count();
+        $avgQuiz = $quizCount > 0
+            ? round($quizzes->selectRaw('AVG(score * 100.0 / NULLIF(max_score, 0)) as avg')->value('avg') ?? 0, 1)
+            : 0;
+
+        $interviewBase = InterviewSession::where('student_id', $owner->getKey())
+            ->where('status', 'finished');
+
+        $interviewCount = (clone $interviewBase)->count();
+        $interviewsThisMonth = InterviewSession::where('student_id', $owner->getKey())
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->count();
+
+        $avgInterview = $interviewCount > 0
+            ? round((clone $interviewBase)->get()->avg(fn ($s) => collect($s->scores ?? [])->avg()) ?? 0, 1)
+            : null;
+
+        return [
+            'quizzes_taken' => $quizCount,
+            'avg_quiz_score' => $avgQuiz,
+            'interviews_done' => $interviewCount,
+            'interviews_this_month' => $interviewsThisMonth,
+            'interviews_remaining' => max(0, self::INTERVIEW_LIMIT_PER_MONTH - $interviewsThisMonth),
+            'avg_interview_score' => $avgInterview,
+        ];
+    }
+
+    private function watchedLessonIds(Model $owner): Collection
+    {
+        return LearningProgress::where('owner_type', $owner->getMorphClass())
+            ->where('owner_id', $owner->getKey())
+            ->where(function ($q) {
+                $q->whereNotNull('completed_at')
+                    ->orWhereRaw('watched_seconds >= (SELECT duration_seconds * 0.8 FROM learning_lessons WHERE learning_lessons.id = learning_progress.lesson_id)');
+            })
+            ->pluck('lesson_id');
+    }
+
+    private function pickQuestions(Model $owner, Collection $lessonIds): Collection
+    {
+        $pastQuestionIds = QuizAttemptAnswer::whereIn(
+            'quiz_attempt_id',
+            QuizAttempt::where('owner_type', $owner->getMorphClass())
+                ->where('owner_id', $owner->getKey())
+                ->whereNotNull('submitted_at')
+                ->latest()
+                ->take(3)
+                ->pluck('id')
+        )->pluck('question_id');
+
+        $questions = LessonQuestion::whereIn('lesson_id', $lessonIds)
+            ->where('status', 'approved')
+            ->whereNotIn('id', $pastQuestionIds)
+            ->inRandomOrder()
+            ->take(self::QUIZ_SIZE)
+            ->get();
+
+        if ($questions->count() < self::QUIZ_SIZE) {
+            $fill = LessonQuestion::whereIn('lesson_id', $lessonIds)
+                ->where('status', 'approved')
+                ->whereNotIn('id', $questions->pluck('id'))
+                ->inRandomOrder()
+                ->take(self::QUIZ_SIZE - $questions->count())
+                ->get();
+            $questions = $questions->merge($fill);
+        }
+
+        return $questions;
+    }
+
+    /**
+     * @return array{score: int, feedback: string}
+     */
+    private function gradeShortAnswer(LessonQuestion $question, string $response): array
+    {
+        if (trim($response) === '') {
+            return ['score' => 0, 'feedback' => 'No answer provided.'];
+        }
+
+        $result = $this->chat([
+            ['role' => 'system', 'content' => 'Grade this hospitality student\'s short answer 1-5. Return JSON: {"score":N,"feedback":"one sentence"}. The model answer follows.'],
+            ['role' => 'user', 'content' => "Question: {$question->question}\nModel answer: {$question->answer}\nStudent answer: {$response}"],
+        ]);
+
+        $parsed = json_decode($result, true);
+
+        return [
+            'score' => (int) ($parsed['score'] ?? 3),
+            'feedback' => (string) ($parsed['feedback'] ?? 'Reviewed.'),
+        ];
+    }
+
+    private function generateInterviewQuestion(InterviewSession $session, ?string $lastAnswer): string
+    {
+        $context = $this->buildInterviewContext($session);
+        $messages = [
+            ['role' => 'system', 'content' => $context],
+        ];
+
+        foreach ($session->turns()->orderBy('position')->get() as $turn) {
+            $messages[] = ['role' => 'assistant', 'content' => $turn->question];
+            if ($turn->answer !== null) {
+                $messages[] = ['role' => 'user', 'content' => $turn->answer];
+            }
+        }
+
+        if ($lastAnswer !== null && empty($session->turns()->whereNull('answer')->count())) {
+            $messages[] = ['role' => 'user', 'content' => $lastAnswer];
+        }
+
+        $messages[] = ['role' => 'user', 'content' => 'Ask the next interview question.'];
+
+        return $this->chat($messages);
+    }
+
+    private function buildInterviewContext(InterviewSession $session): string
+    {
+        $role = $session->role;
+        $minutes = $session->minutes;
+        $questionCount = $minutes === 10 ? 6 : 12;
+
+        $subjectContext = '';
+        if (! empty($session->lesson_ids)) {
+            $lessons = LearningLesson::whereIn('id', $session->lesson_ids)
+                ->with('module')
+                ->get();
+            $titles = $lessons->map(fn ($l) => ($l->module?->title ?? '') . ': ' . $l->title)->implode(', ');
+            $subjectContext = " The student has studied: {$titles}.";
+        }
+
+        return "You are a hospitality industry interviewer for a {$role} position. "
+            . "Conduct a {$minutes}-minute mock interview with about {$questionCount} questions. "
+            . "Mix role-specific, HR, and subject questions.{$subjectContext} "
+            . "Ask follow-up questions based on answers. Be professional but encouraging. "
+            . "Ask one question at a time, no preamble.";
+    }
+
+    /**
+     * @return array{scores: array<string, float>, summary: string, tokens: int, turn_feedback: array<int, array{feedback: string, score: int}>}
+     */
+    private function scoreInterview(InterviewSession $session, $turns): array
+    {
+        $qa = $turns->map(fn ($t) => "Q: {$t->question}\nA: {$t->answer}")->implode("\n\n");
+
+        $result = $this->chat([
+            ['role' => 'system', 'content' => 'Score this hospitality mock interview. Return JSON: {"scores":{"accuracy":N,"clarity":N,"professionalism":N,"confidence":N},"summary":"2-3 sentences","turns":[{"position":N,"score":N,"feedback":"one tip"}]}. Each score 1-5.'],
+            ['role' => 'user', 'content' => "Role: {$session->role}\n\n{$qa}"],
+        ]);
+
+        $parsed = json_decode($result, true) ?? [];
+        $scores = $parsed['scores'] ?? ['accuracy' => 3, 'clarity' => 3, 'professionalism' => 3, 'confidence' => 3];
+        $summary = $parsed['summary'] ?? 'Interview completed.';
+
+        $turnFeedback = [];
+        foreach ($parsed['turns'] ?? [] as $tf) {
+            $turn = $turns->firstWhere('position', $tf['position'] ?? 0);
+            if ($turn) {
+                $turnFeedback[$turn->id] = [
+                    'feedback' => $tf['feedback'] ?? '',
+                    'score' => (int) ($tf['score'] ?? 3),
+                ];
+            }
+        }
+
+        return [
+            'scores' => $scores,
+            'summary' => $summary,
+            'tokens' => 0,
+            'turn_feedback' => $turnFeedback,
+        ];
+    }
+
+    private function chat(array $messages): string
+    {
+        $apiKey = (string) config('services.openrouter.key', '');
+        if ($apiKey === '') {
+            throw new RuntimeException('OpenRouter API key is not configured.');
+        }
+
+        $baseUrl = rtrim((string) config('services.openrouter.base_url', 'https://openrouter.ai/api/v1'), '/');
+        $model = (string) config('services.openrouter.model', 'meta-llama/llama-3.1-8b-instruct:free');
+
+        $response = Http::timeout(30)
+            ->withToken($apiKey)
+            ->post("{$baseUrl}/chat/completions", [
+                'model' => $model,
+                'messages' => $messages,
+            ]);
+
+        if (! $response->successful()) {
+            throw new RuntimeException('AI service unavailable.');
+        }
+
+        return trim((string) data_get($response->json(), 'choices.0.message.content', ''));
+    }
+}
