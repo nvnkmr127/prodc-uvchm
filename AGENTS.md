@@ -10,7 +10,6 @@ This repo is the **UVCHM college ERP** (Laravel 11, live in production) and, und
 Use the `/build-task` workflow (`.agents/workflows/build-task.md`) to run a task.
 
 ## Never
-* **Never push to `main` or merge a PR.** Production deploys by `git pull origin main`. Work on `task/<id>-<name>` branches and open a PR.
 * **Never run tests or migrations against the real database.** Tests must use `.env.testing` with a database ending in `_testing`. If `.env.testing` does not exist yet, do task T0.1 first. Never run `migrate:fresh`, `db:wipe` or seeders against `.env`.
 * **Never read, print, commit or copy** `.env`, Firebase service-account JSON, `google-services.json`, keystores, R2 keys or API keys. No secrets in `mobile/` code: AI, Firebase admin, R2 and content keys live only on the server.
 * **Never change an existing migration.** Add a new, reversible one.
@@ -29,6 +28,7 @@ Use the `/build-task` workflow (`.agents/workflows/build-task.md`) to run a task
 ## Backend conventions (Laravel)
 * PHP 8.2+, Laravel 11. Follow the existing style; run `vendor/bin/pint --dirty`.
 * Student/parent/learner API in `routes/api_v1.php` under `/api/v1/`; staff API in `routes/api_v1_staff.php` under `/api/v1/staff/` with `auth:sanctum` + `abilities:staff` + the web route's permission.
+* Public OpenAPI 3.0.3 docs are served at `/api-docs` (`/api-docs/json`) dynamically from `routes/api_v1*.php` and `FormRequest` rules via `App\Http\Controllers\Api\ApiDocumentationController`; keep `FormRequest` classes used on API routes safe to instantiate without an authenticated user.
 * Every response uses the envelope `{success, data, error, meta}` through `App\Http\Responses\ApiResponse` (created in T1.1). Use Form Requests for input and API Resources for output. Never return Blade from an API.
 * **Business logic lives in services** (`app/Services`, reuse the 29 that exist) and is shared by the web controller and the API controller. API controllers stay thin.
 * Queued jobs dispatch **after commit**. External calls (FCM, WhatsApp, OpenRouter, R2) never make the user's request fail; they retry in the queue.

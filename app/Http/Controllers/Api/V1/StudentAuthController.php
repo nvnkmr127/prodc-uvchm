@@ -139,4 +139,19 @@ class StudentAuthController extends Controller
     {
         return ApiResponse::ok(new StudentMeResource($request->user()));
     }
+
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        DeviceToken::query()
+            ->where('tokenable_type', $user->getMorphClass())
+            ->where('tokenable_id', $user->getKey())
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        $user->tokens()->delete();
+
+        return ApiResponse::ok(['deleted' => true, 'message' => 'Account access revoked. Data retained per institutional policy.']);
+    }
 }

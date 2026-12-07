@@ -147,7 +147,7 @@ Route::get('/', function () {
 
 Route::get('/enquire', [PublicEnquiryController::class, 'create'])->name('enquiry.public.create');
 Route::post('/enquire', [PublicEnquiryController::class, 'store'])->name('enquiry.public.store');
-Route::get('/enquiry-success', fn() => view('public.enquiry_success'))->name('enquiry.success');
+Route::get('/enquiry-success', fn () => view('public.enquiry_success'))->name('enquiry.success');
 Route::get('receipts/{receipt_number}', [ComponentPaymentController::class, 'showPublicReceipt'])
     ->name('public.receipt.show');
 
@@ -158,6 +158,10 @@ Route::get('receipts/{receipt_number}/pdf', [ComponentPaymentController::class, 
 Route::get('/privacy', [PublicPlayPagesController::class, 'privacy'])->name('public.privacy');
 Route::get('/verify/{code}', [PublicVerifyController::class, 'show'])->name('public.verify');
 Route::get('/delete-account', [PublicPlayPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
+
+// Public API Documentation (no authentication required)
+Route::get('/api-docs', fn () => view('public.api_docs'))->name('public.api-docs');
+Route::get('/api-docs/json', [ApiDocumentationController::class, 'json'])->name('public.api-docs.json');
 Route::post('/delete-account/request-otp', [PublicPlayPagesController::class, 'requestDeleteOtp'])
     ->middleware('throttle:otp-request')
     ->name('public.delete-account.request-otp');
@@ -170,6 +174,10 @@ Route::get('/.well-known/assetlinks.json', [PublicPlayPagesController::class, 'a
 Route::get('/privacy', [PublicPlayPagesController::class, 'privacy'])->name('public.privacy');
 Route::get('/verify/{code}', [PublicVerifyController::class, 'show'])->name('public.verify');
 Route::get('/delete-account', [PublicPlayPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
+
+// Public API Documentation (no authentication required)
+Route::get('/api-docs', fn () => view('public.api_docs'))->name('public.api-docs');
+Route::get('/api-docs/json', [ApiDocumentationController::class, 'json'])->name('public.api-docs.json');
 Route::post('/delete-account/request-otp', [PublicPlayPagesController::class, 'requestDeleteOtp'])
     ->middleware('throttle:otp-request')
     ->name('public.delete-account.request-otp');
@@ -942,7 +950,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             ->where('user', '[0-9]+');
         Route::delete('api-tokens/cleanup', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup');
 
-        Route::get('api-documentation', fn() => view('admin.api_documentation.index'))->name('api-documentation.index');
+        Route::get('api-documentation', fn () => view('admin.api_documentation.index'))->name('api-documentation.index');
         Route::get('api-docs/json', [ApiDocumentationController::class, 'json'])->name('api-documentation.json');
 
         Route::prefix('webhooks')->name('webhooks.')->group(function () {
@@ -1046,7 +1054,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
             foreach ($status as $category => $checks) {
                 if ($category !== 'statistics') {
                     foreach ($checks as $check => $result) {
-                        if (!$result) {
+                        if (! $result) {
                             $allGood = false;
                             break 2;
                         }
@@ -1460,14 +1468,14 @@ Route::prefix('api')->name('api.')->group(function () {
         } catch (Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to load students: ' . $e->getMessage(),
+                'message' => 'Failed to load students: '.$e->getMessage(),
             ], 500);
         }
     })->name('admin.batches.students')->middleware(['auth', 'permission:manage attendance'])->where('batch', '[0-9]+');
 
     // Legacy API (Redirects)
     Route::middleware(['auth:sanctum'])->group(function () {
-        Route::get('/students/search', fn() => redirect()->route('api.v1.staff.students.search'));
+        Route::get('/students/search', fn () => redirect()->route('api.v1.staff.students.search'));
     });
 
     // Server time for real-time sync
@@ -1617,4 +1625,4 @@ Route::fallback(function () {
     abort(404);
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';
