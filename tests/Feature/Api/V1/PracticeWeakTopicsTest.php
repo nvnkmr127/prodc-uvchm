@@ -42,9 +42,9 @@ class PracticeWeakTopicsTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.topics.0.topic', 'hygiene')
             ->assertJsonPath('data.topics.0.answers', 5)
-            ->assertJsonPath('data.topics.0.accuracy', 20.0)
+            ->assertJsonPath('data.topics.0.accuracy', 20)
             ->assertJsonPath('data.topics.1.topic', 'service')
-            ->assertJsonPath('data.topics.1.accuracy', 80.0)
+            ->assertJsonPath('data.topics.1.accuracy', 80)
             ->assertJsonPath('data.students_practised', 1);
     }
 
