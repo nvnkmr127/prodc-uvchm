@@ -8,11 +8,14 @@ class ApiDocumentationTest extends TestCase
 {
     public function test_public_api_docs_page_is_accessible_without_authentication(): void
     {
-        $response = $this->get('/api-docs');
+        foreach (['/api-docs', '/api/documentation'] as $url) {
+            $response = $this->get($url);
 
-        $response->assertStatus(200)
-            ->assertSee('UVCHM Campus API v1 Documentation')
-            ->assertSee('/api-docs/json');
+            $response->assertStatus(200)
+                ->assertSee('UVCHM Campus API v1')
+                ->assertSee('/api-docs/json')
+                ->assertSee('@scalar/api-reference');
+        }
     }
 
     public function test_public_openapi_json_contains_v1_student_and_staff_routes(): void

@@ -170,22 +170,6 @@ Route::post('/delete-account', [PublicPlayPagesController::class, 'submitDeleteA
 Route::get('/.well-known/assetlinks.json', [PublicPlayPagesController::class, 'assetLinks'])
     ->name('public.assetlinks');
 
-// Public pages for Google Play & Android App Links
-Route::get('/privacy', [PublicPlayPagesController::class, 'privacy'])->name('public.privacy');
-Route::get('/verify/{code}', [PublicVerifyController::class, 'show'])->name('public.verify');
-Route::get('/delete-account', [PublicPlayPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
-
-// Public API Documentation (no authentication required)
-Route::get('/api-docs', fn () => view('public.api_docs'))->name('public.api-docs');
-Route::get('/api-docs/json', [ApiDocumentationController::class, 'json'])->name('public.api-docs.json');
-Route::post('/delete-account/request-otp', [PublicPlayPagesController::class, 'requestDeleteOtp'])
-    ->middleware('throttle:otp-request')
-    ->name('public.delete-account.request-otp');
-Route::post('/delete-account', [PublicPlayPagesController::class, 'submitDeleteAccount'])
-    ->name('public.delete-account.submit');
-Route::get('/.well-known/assetlinks.json', [PublicPlayPagesController::class, 'assetLinks'])
-    ->name('public.assetlinks');
-
 // --- 2. Authenticated User Routes (Generic) ---
 Route::middleware(['auth'])->group(function () {
     // Laravel's default logout route
@@ -1528,10 +1512,8 @@ Route::middleware(['auth', 'permission:manage financials'])->group(function () {
     })->name('api.students.payment-history')->where('student', '[0-9]+');
 });
 
-// API Documentation Route
-Route::get('api/documentation', function () {
-    return view('admin.api_documentation.index');
-})->name('api.documentation');
+// API Documentation Route (public)
+Route::get('api/documentation', fn () => view('public.api_docs'))->name('api.documentation');
 
 /*
 |--------------------------------------------------------------------------
