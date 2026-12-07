@@ -640,22 +640,52 @@
                                 <a class="collapse-item" href="{{ route('admin.academic-years.index') }}">
                                     <i class="fas fa-calendar-alt fa-sm fa-fw mr-1"></i> Academic Years
                                 </a>
+                            @endif
+                        </div>
+                    </div>
+                </li>
+            @endif
 
+            @if(auth()->user()?->hasRole('super-admin') || auth()->user()?->can('manage api tokens'))
+                <hr class="sidebar-divider">
+                <div class="sidebar-heading">Developer & API</div>
+                @php
+                    $isApiActive = request()->routeIs('admin.api-tokens.*', 'admin.api-documentation.*', 'admin.webhooks.*', 'admin.inbound-webhooks.*');
+                @endphp
+                <li class="nav-item {{ $isApiActive ? 'active' : '' }}">
+                    <a class="nav-link {{ $isApiActive ? '' : 'collapsed' }}" href="#" data-toggle="collapse"
+                        data-target="#collapseApiDeveloper" aria-expanded="{{ $isApiActive ? 'true' : 'false' }}"
+                        aria-controls="collapseApiDeveloper">
+                        <i class="fas fa-code"></i>
+                        <span>API & Developer</span>
+                    </a>
+                    <div id="collapseApiDeveloper" class="collapse {{ $isApiActive ? 'show' : '' }}"
+                        data-parent="#accordionSidebar">
+                        <div class="bg-white py-2 collapse-inner rounded">
+                            <h6 class="collapse-header">Tokens & Docs</h6>
+                            <a class="collapse-item {{ request()->routeIs('admin.api-tokens.index') ? 'active' : '' }}"
+                                href="{{ route('admin.api-tokens.index') }}">
+                                <i class="fas fa-key fa-sm fa-fw mr-1"></i> API Keys
+                            </a>
+                            <a class="collapse-item {{ request()->routeIs('admin.api-tokens.usage') ? 'active' : '' }}"
+                                href="{{ route('admin.api-tokens.usage') }}">
+                                <i class="fas fa-chart-line fa-sm fa-fw mr-1"></i> Token Usage
+                            </a>
+                            <a class="collapse-item" href="{{ route('api.documentation') }}" target="_blank" rel="noopener">
+                                <i class="fas fa-book-open fa-sm fa-fw mr-1"></i> Public API Docs
+                            </a>
+                            <a class="collapse-item" href="{{ route('public.api-docs.json') }}" target="_blank" rel="noopener">
+                                <i class="fas fa-file-code fa-sm fa-fw mr-1"></i> OpenAPI JSON
+                            </a>
+                            @if(auth()->user()?->hasRole('super-admin'))
                                 <div class="dropdown-divider"></div>
-                                <h6 class="collapse-header">API Management</h6>
-                                <a class="collapse-item" href="{{ route('admin.api-tokens.index') }}">
-                                    <i class="fas fa-key fa-sm fa-fw mr-1"></i> API Tokens
-                                </a>
-                                <a class="collapse-item" href="{{ route('admin.api-documentation.index') }}">
-                                    <i class="fas fa-book fa-sm fa-fw mr-1"></i> API Documentation
-                                </a>
-                                <a class="collapse-item" href="/api/documentation">
-                                    <i class="fas fa-code fa-sm fa-fw mr-1"></i> Swagger UI
-                                </a>
-                                <a class="collapse-item" href="{{ route('admin.webhooks.index') }}">
+                                <h6 class="collapse-header">Webhooks</h6>
+                                <a class="collapse-item {{ request()->routeIs('admin.webhooks.*') ? 'active' : '' }}"
+                                    href="{{ route('admin.webhooks.index') }}">
                                     <i class="fas fa-exchange-alt fa-sm fa-fw mr-1"></i> Webhooks
                                 </a>
-                                <a class="collapse-item {{ request()->routeIs('admin.inbound-webhooks.*') ? 'active' : '' }}" href="{{ route('admin.inbound-webhooks.index') }}">
+                                <a class="collapse-item {{ request()->routeIs('admin.inbound-webhooks.*') ? 'active' : '' }}"
+                                    href="{{ route('admin.inbound-webhooks.index') }}">
                                     <i class="fas fa-satellite-dish fa-sm fa-fw mr-1"></i> Inbound Webhooks
                                 </a>
                             @endif
@@ -663,6 +693,58 @@
                     </div>
                 </li>
             @endif
+
+            @php
+                $canCalls = auth()->user()?->can('manage settings') && auth()->user()?->hasAnyRole(['super-admin', 'admin', 'college-admin', 'staff']);
+                $canLearning = auth()->user()?->can('manage settings') && auth()->user()?->hasAnyRole(['super-admin', 'admin', 'college-admin']);
+                $canDailyUpdates = auth()->user()?->can('view backend');
+                $canAnnouncements = auth()->user()?->can('send announcements');
+                $isMobilePlatformActive = request()->routeIs('admin.calls.*', 'admin.learning.*', 'admin.daily-updates.*', 'admin.announcements.*', 'staff-app.download');
+            @endphp
+            <hr class="sidebar-divider">
+            <div class="sidebar-heading">Mobile Platform</div>
+            <li class="nav-item {{ $isMobilePlatformActive ? 'active' : '' }}">
+                <a class="nav-link {{ $isMobilePlatformActive ? '' : 'collapsed' }}" href="#" data-toggle="collapse"
+                    data-target="#collapseMobilePlatform" aria-expanded="{{ $isMobilePlatformActive ? 'true' : 'false' }}"
+                    aria-controls="collapseMobilePlatform">
+                    <i class="fas fa-mobile-alt"></i>
+                    <span>Apps & Content</span>
+                </a>
+                <div id="collapseMobilePlatform" class="collapse {{ $isMobilePlatformActive ? 'show' : '' }}"
+                    data-parent="#accordionSidebar">
+                    <div class="bg-white py-2 collapse-inner rounded">
+                        <h6 class="collapse-header">Web & Mobile Screens</h6>
+                        @if($canCalls)
+                            <a class="collapse-item {{ request()->routeIs('admin.calls.*') ? 'active' : '' }}"
+                                href="{{ route('admin.calls.index') }}">
+                                <i class="fas fa-phone-alt fa-sm fa-fw mr-1"></i> Calls & Recordings
+                            </a>
+                        @endif
+                        @if($canLearning)
+                            <a class="collapse-item {{ request()->routeIs('admin.learning.*') ? 'active' : '' }}"
+                                href="{{ route('admin.learning.index') }}">
+                                <i class="fas fa-graduation-cap fa-sm fa-fw mr-1"></i> Learning Content
+                            </a>
+                        @endif
+                        @if($canDailyUpdates)
+                            <a class="collapse-item {{ request()->routeIs('admin.daily-updates.*') ? 'active' : '' }}"
+                                href="{{ route('admin.daily-updates.index') }}">
+                                <i class="fas fa-bullhorn fa-sm fa-fw mr-1"></i> Daily Updates
+                            </a>
+                        @endif
+                        @if($canAnnouncements)
+                            <a class="collapse-item {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}"
+                                href="{{ route('admin.announcements.index') }}">
+                                <i class="fas fa-paper-plane fa-sm fa-fw mr-1"></i> Announcements & Push
+                            </a>
+                        @endif
+                        <a class="collapse-item {{ request()->routeIs('staff-app.download') ? 'active' : '' }}"
+                            href="{{ route('staff-app.download') }}">
+                            <i class="fas fa-download fa-sm fa-fw mr-1"></i> Staff App APK
+                        </a>
+                    </div>
+                </div>
+            </li>
 
             <!-- Notifications -->
             <li class="nav-item">
