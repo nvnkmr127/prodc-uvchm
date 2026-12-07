@@ -918,21 +918,23 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:view bac
         });
 
         // API & Webhooks
-        Route::get('api-tokens/usage', [ApiTokenController::class, 'usage'])->name('api-tokens.usage');
-        Route::get('api-tokens/export', [ApiTokenController::class, 'export'])->name('api-tokens.export');
-        Route::resource('api-tokens', ApiTokenController::class)->middleware('permission:manage api tokens');
-        Route::get('api-tokens/{token}/test', [ApiTokenController::class, 'test'])
-            ->name('api-tokens.test')
-            ->where('token', '[0-9]+');
-        Route::post('api-tokens/{token}/regenerate', [ApiTokenController::class, 'regenerate'])
-            ->name('api-tokens.regenerate')
-            ->where('token', '[0-9]+');
-        Route::delete('api-tokens/cleanup-expired', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup-expired');
-        Route::post('api-tokens/bulk-action', [ApiTokenController::class, 'bulkAction'])->name('api-tokens.bulk-action');
-        Route::delete('api-tokens/users/{user}/revoke-all', [ApiTokenController::class, 'revokeUserTokens'])
-            ->name('api-tokens.revoke-user-tokens')
-            ->where('user', '[0-9]+');
-        Route::delete('api-tokens/cleanup', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup');
+        Route::middleware('permission:manage api tokens')->group(function () {
+            Route::get('api-tokens/usage', [ApiTokenController::class, 'usage'])->name('api-tokens.usage');
+            Route::get('api-tokens/export', [ApiTokenController::class, 'export'])->name('api-tokens.export');
+            Route::resource('api-tokens', ApiTokenController::class)->except(['create', 'show', 'edit']);
+            Route::get('api-tokens/{token}/test', [ApiTokenController::class, 'test'])
+                ->name('api-tokens.test')
+                ->where('token', '[0-9]+');
+            Route::post('api-tokens/{token}/regenerate', [ApiTokenController::class, 'regenerate'])
+                ->name('api-tokens.regenerate')
+                ->where('token', '[0-9]+');
+            Route::delete('api-tokens/cleanup-expired', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup-expired');
+            Route::post('api-tokens/bulk-action', [ApiTokenController::class, 'bulkAction'])->name('api-tokens.bulk-action');
+            Route::delete('api-tokens/users/{user}/revoke-all', [ApiTokenController::class, 'revokeUserTokens'])
+                ->name('api-tokens.revoke-user-tokens')
+                ->where('user', '[0-9]+');
+            Route::delete('api-tokens/cleanup', [ApiTokenController::class, 'cleanupExpired'])->name('api-tokens.cleanup');
+        });
 
         Route::get('api-documentation', fn () => view('admin.api_documentation.index'))->name('api-documentation.index');
         Route::get('api-docs/json', [ApiDocumentationController::class, 'json'])->name('api-documentation.json');

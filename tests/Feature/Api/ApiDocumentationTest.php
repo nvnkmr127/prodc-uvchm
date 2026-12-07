@@ -51,5 +51,11 @@ class ApiDocumentationTest extends TestCase
             'mobile',
             $spec['paths']['/api/v1/auth/student/request-otp']['post']['requestBody']['content']['application/json']['schema']['properties']
         );
+
+        // Inline $request->validate([...]) rules are also reflected into requestBody schema.
+        $this->assertArrayHasKey(
+            'ids',
+            $spec['paths']['/api/v1/staff/timetable/bulk-delete']['post']['requestBody']['content']['application/json']['schema']['properties']
+        );
     }
 }

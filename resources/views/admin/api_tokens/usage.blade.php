@@ -7,21 +7,17 @@
     <div class="row">
         <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">API Token Usage Statistics</h3>
-                    <div class="card-tools">
-                        <a href="{{ route('admin.api-tokens.index') }}" class="btn btn-sm btn-secondary">
-                            <i class="fas fa-arrow-left"></i> Back to Tokens
-                        </a>
-                    </div>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">API Token Usage Statistics</h3>
+                    <a href="{{ route('admin.api-tokens.index') }}" class="btn btn-sm btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Tokens
+                    </a>
                 </div>
                 <div class="card-body">
                     @if(session('success'))
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
                             {{ session('success') }}
-                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
                     @endif
 
@@ -54,8 +50,8 @@
                         <div class="col-md-3">
                             <div class="card bg-info text-white">
                                 <div class="card-body">
-                                    <h4>{{ $totalRequests ?? 0 }}</h4>
-                                    <p class="mb-0">Total Requests</p>
+                                    <h4>{{ $recentlyUsedTokens ?? 0 }}</h4>
+                                    <p class="mb-0">Used Last 7 Days</p>
                                 </div>
                             </div>
                         </div>
@@ -63,13 +59,13 @@
 
                     <!-- Usage Table -->
                     <div class="table-responsive">
-                        <table class="table table-striped table-bordered">
-                            <thead class="thead-dark">
+                        <table class="table table-striped table-bordered align-middle">
+                            <thead class="table-dark">
                                 <tr>
                                     <th>Token Name</th>
                                     <th>User</th>
+                                    <th>Abilities</th>
                                     <th>Last Used</th>
-                                    <th>Total Requests</th>
                                     <th>Created At</th>
                                     <th>Status</th>
                                 </tr>
@@ -83,6 +79,11 @@
                                             <small class="text-muted d-block">{{ $token->tokenable->email ?? '' }}</small>
                                         </td>
                                         <td>
+                                            @foreach(($token->abilities ?? ['*']) as $ability)
+                                                <span class="badge bg-light text-dark border font-monospace">{{ $ability }}</span>
+                                            @endforeach
+                                        </td>
+                                        <td>
                                             @if($token->last_used_at)
                                                 {{ $token->last_used_at->format('M d, Y H:i') }}
                                                 <small class="text-muted d-block">{{ $token->last_used_at->diffForHumans() }}</small>
@@ -91,17 +92,14 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <span class="badge badge-info">{{ $token->request_count ?? 0 }}</span>
-                                        </td>
-                                        <td>
                                             {{ $token->created_at->format('M d, Y H:i') }}
                                             <small class="text-muted d-block">{{ $token->created_at->diffForHumans() }}</small>
                                         </td>
                                         <td>
                                             @if($token->expires_at && $token->expires_at->isPast())
-                                                <span class="badge badge-danger">Expired</span>
+                                                <span class="badge bg-danger">Expired</span>
                                             @else
-                                                <span class="badge badge-success">Active</span>
+                                                <span class="badge bg-success">Active</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -161,12 +159,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    // Auto-refresh every 30 seconds
-    setTimeout(function() {
-        location.reload();
-    }, 30000);
-</script>
-@endpush

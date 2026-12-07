@@ -309,7 +309,237 @@ class ApiDocumentationController extends Controller
             }
         }
 
-        return [];
+        return $this->extractInlineValidationRules($method);
+    }
+
+    /**
+     * Best-effort extraction of literal `$request->validate([...])` rules without executing controller code.
+     *
+     * @return array<string, mixed>
+     */
+    private function extractInlineValidationRules(ReflectionMethod $method): array
+    {
+        $file = $method->getFileName();
+        $start = $method->getStartLine();
+        $end = $method->getEndLine();
+
+        if (! $file || ! $start || ! $end || ! is_readable($file)) {
+            return [];
+        }
+
+        $lines = file($file);
+        if ($lines === false) {
+            return [];
+        }
+
+        $source = implode('', array_slice($lines, $start - 1, $end - $start + 1));
+        if (! str_contains($source, '->validate(')) {
+            return [];
+        }
+
+        $tokens = token_get_all("<?php\n".$source);
+        $count = count($tokens);
+        $rules = [];
+
+        for ($i = 0; $i < $count - 3; $i++) {
+            $isArrow = is_array($tokens[$i]) && $tokens[$i][0] === T_OBJECT_OPERATOR;
+            $isValidate = is_array($tokens[$i + 1]) && $tokens[$i + 1][0] === T_STRING && $tokens[$i + 1][1] === 'validate';
+            if (! $isArrow || ! $isValidate) {
+                continue;
+            }
+
+            // Advance to '(' then '['
+            $j = $i + 2;
+            while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if (($tokens[$j] ?? null) !== '(') {
+                continue;
+            }
+            $j++;
+            while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if (($tokens[$j] ?? null) !== '[') {
+                continue;
+            }
+
+            // Parse top-level 'field' => string | [string, ...] inside this '[' ... ']'
+            $depth = 1;
+            $j++;
+            $currentKey = null;
+            $expectingValue = false;
+            $valueStrings = [];
+            $inValueArray = false;
+
+            for (; $j < $count && $depth > 0; $j++) {
+                $tok = $tokens[$j];
+                if ($tok === '[' || $tok === '(') {
+                    if ($depth === 1 && $expectingValue && $tok === '[') {
+                        $inValueArray = true;
+                    }
+                    $depth++;
+
+                    continue;
+                }
+                if ($tok === ']' || $tok === ')') {
+                    $depth--;
+                    if ($depth === 1 && $inValueArray) {
+                        $inValueArray = false;
+                    }
+                    if ($depth === 0 && $currentKey !== null) {
+                        $rules[$currentKey] = $valueStrings;
+                    }
+
+                    continue;
+                }
+
+                if ($depth === 1 && $tok === ',') {
+                    if ($currentKey !== null) {
+                        $rules[$currentKey] = $valueStrings;
+                    }
+                    $currentKey = null;
+                    $expectingValue = false;
+                    $valueStrings = [];
+
+                    continue;
+                }
+
+                if ($depth === 1 && is_array($tok) && $tok[0] === T_DOUBLE_ARROW) {
+                    $expectingValue = true;
+
+                    continue;
+                }
+
+                if (is_array($tok) && $tok[0] === T_CONSTANT_ENCAPSED_STRING) {
+                    $str = substr($tok[1], 1, -1);
+                    if ($depth === 1 && ! $expectingValue && $currentKey === null) {
+                        $currentKey = $str;
+                    } elseif ($expectingValue && ($depth === 1 || ($depth === 2 && $inValueArray))) {
+                        $valueStrings[] = $str;
+                    }
+                }
+            }
+
+            if ($rules !== []) {
+                return $rules;
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Best-effort extraction of literal `$request->validate([...])` rules without executing controller code.
+     *
+     * @return array<string, mixed>
+     */
+    private function extractInlineValidationRules(ReflectionMethod $method): array
+    {
+        $file = $method->getFileName();
+        $start = $method->getStartLine();
+        $end = $method->getEndLine();
+
+        if (! $file || ! $start || ! $end || ! is_readable($file)) {
+            return [];
+        }
+
+        $lines = file($file);
+        if ($lines === false) {
+            return [];
+        }
+
+        $source = implode('', array_slice($lines, $start - 1, $end - $start + 1));
+        if (! str_contains($source, '->validate(')) {
+            return [];
+        }
+
+        $tokens = token_get_all("<?php\n".$source);
+        $count = count($tokens);
+        $rules = [];
+
+        for ($i = 0; $i < $count - 3; $i++) {
+            $isArrow = is_array($tokens[$i]) && $tokens[$i][0] === T_OBJECT_OPERATOR;
+            $isValidate = is_array($tokens[$i + 1]) && $tokens[$i + 1][0] === T_STRING && $tokens[$i + 1][1] === 'validate';
+            if (! $isArrow || ! $isValidate) {
+                continue;
+            }
+
+            // Advance to '(' then '['
+            $j = $i + 2;
+            while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if (($tokens[$j] ?? null) !== '(') {
+                continue;
+            }
+            $j++;
+            while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if (($tokens[$j] ?? null) !== '[') {
+                continue;
+            }
+
+            // Parse top-level 'field' => string | [string, ...] inside this '[' ... ']'
+            $depth = 1;
+            $j++;
+            $currentKey = null;
+            $expectingValue = false;
+            $valueStrings = [];
+            $inValueArray = false;
+
+            for (; $j < $count && $depth > 0; $j++) {
+                $tok = $tokens[$j];
+                if ($tok === '[' || $tok === '(') {
+                    if ($depth === 1 && $expectingValue && $tok === '[') {
+                        $inValueArray = true;
+                    }
+                    $depth++;
+                    continue;
+                }
+                if ($tok === ']' || $tok === ')') {
+                    $depth--;
+                    if ($depth === 1 && $inValueArray) {
+                        $inValueArray = false;
+                    }
+                    if ($depth === 0 && $currentKey !== null) {
+                        $rules[$currentKey] = $valueStrings;
+                    }
+                    continue;
+                }
+
+                if ($depth === 1 && $tok === ',') {
+                    if ($currentKey !== null) {
+                        $rules[$currentKey] = $valueStrings;
+                    }
+                    $currentKey = null;
+                    $expectingValue = false;
+                    $valueStrings = [];
+                    continue;
+                }
+
+                if ($depth === 1 && is_array($tok) && $tok[0] === T_DOUBLE_ARROW) {
+                    $expectingValue = true;
+                    continue;
+                }
+
+                if (is_array($tok) && $tok[0] === T_CONSTANT_ENCAPSED_STRING) {
+                    $str = substr($tok[1], 1, -1);
+                    if ($depth === 1 && ! $expectingValue && $currentKey === null) {
+                        $currentKey = $str;
+                    } elseif ($expectingValue && ($depth === 1 || ($depth === 2 && $inValueArray))) {
+                        $valueStrings[] = $str;
+                    }
+                }
+            }
+
+            if ($rules !== []) {
+                return $rules;
+            }
+        }
+
+        return $rules;
     }
 
     /**
