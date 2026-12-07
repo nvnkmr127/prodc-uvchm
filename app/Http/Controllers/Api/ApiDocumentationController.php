@@ -3,315 +3,490 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use OpenApi\Generator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Routing\Route as IlluminateRoute;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use ReflectionMethod;
+use ReflectionNamedType;
+use Throwable;
 
-/**
- * @OA\Info(
- *     title="School Management System API",
- *     version="1.0.0",
- *     description="API documentation for School Management System - Complete student management, attendance tracking, and administrative operations.",
- *
- *     @OA\Contact(
- *         email="admin@uvchm.com",
- *         name="API Support"
- *     ),
- *
- *     @OA\License(
- *         name="MIT",
- *         url="https://opensource.org/licenses/MIT"
- *     )
- * )
- *
- * @OA\Server(
- *     url="https://uvchm.digicloudify.com",
- *     description="Production Server"
- * )
- * @OA\Server(
- *     url="http://localhost:8000",
- *     description="Development Server"
- * )
- *
- * @OA\SecurityScheme(
- *     securityScheme="bearerAuth",
- *     type="http",
- *     scheme="bearer",
- *     bearerFormat="JWT",
- *     description="Enter your API token in the format: Bearer YOUR_TOKEN"
- * )
- *
- * @OA\Tag(
- *     name="Authentication",
- *     description="API authentication and testing endpoints"
- * )
- * @OA\Tag(
- *     name="Students",
- *     description="Student management operations"
- * )
- * @OA\Tag(
- *     name="Attendance",
- *     description="Attendance management operations"
- * )
- * @OA\Tag(
- *     name="Dashboard",
- *     description="Dashboard and analytics endpoints"
- * )
- * @OA\Tag(
- *     name="Admin",
- *     description="Administrative operations (admin only)"
- * )
- */
 class ApiDocumentationController extends Controller
 {
-    public function json()
+    public function json(): JsonResponse
     {
-        $openapi = Generator::scan([
-            app_path('Http/Controllers/Api'),
-            app_path('Models'),
+        $paths = [];
+        $tags = [];
+
+        /** @var IlluminateRoute $route */
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $uri = $route->uri();
+            if (! str_starts_with($uri, 'api/v1')) {
+                continue;
+            }
+
+            $openApiPath = '/'.preg_replace('/\{(\w+)\?\}/', '{$1}', $uri);
+            $methods = array_values(array_diff($route->methods(), ['HEAD', 'OPTIONS']));
+
+            foreach ($methods as $httpMethod) {
+                $methodLower = strtolower($httpMethod);
+                $operation = $this->buildOperation($route, $methodLower, $openApiPath);
+
+                foreach ($operation['tags'] as $tag) {
+                    $tags[$tag] = true;
+                }
+
+                $paths[$openApiPath][$methodLower] = $operation;
+            }
+        }
+
+        ksort($paths);
+        $tagNames = array_keys($tags);
+        sort($tagNames);
+
+        return response()->json([
+            'openapi' => '3.0.3',
+            'info' => [
+                'title' => 'UVCHM Campus API',
+                'version' => '1.0.0',
+                'description' => implode("\n\n", [
+                    'Public API reference for the UVCHM College ERP, Student/Parent/Learner Portal (`/api/v1/*`), and Staff Mobile API (`/api/v1/staff/*`).',
+                    '**Response Envelope:** Every endpoint returns `{ "success": boolean, "data": mixed, "error": { "code": string, "message": string, "errors"?: object } | null, "meta": object | null }`.',
+                    '**Authentication:** Protected endpoints require a Sanctum Bearer token (`Authorization: Bearer <token>`) with the appropriate ability (`student` or `staff`) and Spatie role/permission.',
+                ]),
+            ],
+            'servers' => [
+                ['url' => url('/'), 'description' => 'Current Server'],
+                ['url' => 'https://uvchm.digicloudify.com', 'description' => 'Production Server'],
+            ],
+            'tags' => array_map(fn (string $name) => ['name' => $name], $tagNames),
+            'components' => [
+                'securitySchemes' => [
+                    'bearerAuth' => [
+                        'type' => 'http',
+                        'scheme' => 'bearer',
+                        'bearerFormat' => 'Sanctum Token',
+                        'description' => 'Paste your Sanctum token (without the "Bearer " prefix).',
+                    ],
+                ],
+                'schemas' => [
+                    'ApiSuccess' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'success' => ['type' => 'boolean', 'example' => true],
+                            'data' => ['nullable' => true],
+                            'error' => ['nullable' => true, 'example' => null],
+                            'meta' => ['type' => 'object', 'nullable' => true],
+                        ],
+                    ],
+                    'ApiError' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'success' => ['type' => 'boolean', 'example' => false],
+                            'data' => ['nullable' => true, 'example' => null],
+                            'error' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'code' => ['type' => 'string', 'example' => 'VALIDATION_FAILED'],
+                                    'message' => ['type' => 'string', 'example' => 'The given data was invalid.'],
+                                    'errors' => ['type' => 'object', 'nullable' => true],
+                                ],
+                            ],
+                            'meta' => ['nullable' => true, 'example' => null],
+                        ],
+                    ],
+                ],
+            ],
+            'paths' => $paths,
         ]);
-
-        return response()->json($openapi);
     }
 
     /**
-     * @OA\Get(
-     *     path="/api/v1/test",
-     *     operationId="testApi",
-     *     tags={"Authentication"},
-     *     summary="Test API connection",
-     *     description="Simple endpoint to test if API is working and authentication is successful",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(
-     *         response=200,
-     *         description="API is working correctly",
-     *
-     *         @OA\JsonContent(
-     *
-     *             @OA\Property(property="success", type="boolean", example=true),
-     *             @OA\Property(property="message", type="string", example="API is working!"),
-     *             @OA\Property(property="user", type="string", example="John Doe"),
-     *             @OA\Property(property="timestamp", type="string", example="2025-01-01T12:00:00Z")
-     *         )
-     *     ),
-     *
-     *     @OA\Response(
-     *         response=401,
-     *         description="Unauthenticated",
-     *
-     *         @OA\JsonContent(
-     *
-     *             @OA\Property(property="message", type="string", example="Unauthenticated.")
-     *         )
-     *     )
-     * )
+     * @return array<string, mixed>
      */
-    /**
-     * @OA\Post(
-     *     path="/login",
-     *     operationId="login",
-     *     tags={"Authentication"},
-     *     summary="Login user",
-     *     description="Login with email and password to get an access token",
-     *
-     *     @OA\RequestBody(
-     *         required=true,
-     *
-     *         @OA\JsonContent(
-     *             required={"email", "password"},
-     *
-     *             @OA\Property(property="email", type="string", format="email", example="admin@example.com"),
-     *             @OA\Property(property="password", type="string", format="password", example="password")
-     *         )
-     *     ),
-     *
-     *     @OA\Response(
-     *         response=200,
-     *         description="Login successful",
-     *
-     *         @OA\JsonContent(
-     *
-     *             @OA\Property(property="token", type="string", example="1|AbCdEf123456"),
-     *             @OA\Property(property="user", type="object")
-     *         )
-     *     ),
-     *
-     *     @OA\Response(
-     *         response=401,
-     *         description="Invalid credentials"
-     *     )
-     * )
-     */
-    public function login() {}
-
-    /**
-     * @OA\Get(
-     *     path="/api/user",
-     *     operationId="getUser",
-     *     tags={"Authentication"},
-     *     summary="Get user profile",
-     *     description="Get the currently authenticated user",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(
-     *         response=200,
-     *         description="User profile retrieved",
-     *
-     *         @OA\JsonContent(
-     *
-     *             @OA\Property(property="id", type="integer", example=1),
-     *             @OA\Property(property="name", type="string", example="John Doe"),
-     *             @OA\Property(property="email", type="string", format="email", example="john@example.com")
-     *         )
-     *     )
-     * )
-     */
-    public function user() {}
-
-    /**
-     * @OA\Get(
-     *     path="/api/students/search",
-     *     operationId="searchStudents",
-     *     tags={"Students"},
-     *     summary="Search for students",
-     *     description="Search for students by name, enrollment number, or mobile number",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Parameter(
-     *         name="q",
-     *         in="query",
-     *         required=true,
-     *         description="Search query (name, enrollment number, or mobile)",
-     *
-     *         @OA\Schema(type="string", example="john")
-     *     ),
-     *
-     *     @OA\Response(
-     *         response=200,
-     *         description="Students found successfully",
-     *
-     *         @OA\JsonContent(
-     *
-     *             @OA\Property(
-     *                 property="data",
-     *                 type="array",
-     *
-     *                 @OA\Items(
-     *
-     *                     @OA\Property(property="id", type="integer", example=1),
-     *                     @OA\Property(property="name", type="string", example="John Doe"),
-     *                     @OA\Property(property="enrollment_number", type="string", example="ENR-12345678"),
-     *                     @OA\Property(property="course", type="string", example="Hotel Management"),
-     *                     @OA\Property(property="batch", type="string", example="2024-2025 Batch")
-     *                 )
-     *             )
-     *         )
-     *     )
-     * )
-     */
-    public function searchStudents()
+    private function buildOperation(IlluminateRoute $route, string $method, string $openApiPath): array
     {
-        // Documentation only
+        $middlewares = $route->gatherMiddleware();
+        $requiresAuth = in_array('auth:sanctum', $middlewares, true);
+        $tag = $this->resolveTag($route->uri());
+        $reflection = $this->reflectAction($route->getActionName());
+
+        $descriptionParts = [];
+        if ($reflection['doc'] !== '') {
+            $descriptionParts[] = $reflection['doc'];
+        }
+
+        $authNotes = $this->formatMiddlewareNotes($middlewares);
+        if ($authNotes !== []) {
+            $descriptionParts[] = implode(' | ', $authNotes);
+        }
+
+        $parameters = $this->extractPathParameters($route->uri());
+        $rules = $this->extractFormRequestRules($reflection['method']);
+        $isWrite = in_array($method, ['post', 'put', 'patch'], true);
+
+        if (! $isWrite && $rules !== []) {
+            foreach ($rules as $field => $fieldRules) {
+                $schema = $this->rulesToSchema($fieldRules);
+                $parameters[] = [
+                    'name' => $field,
+                    'in' => 'query',
+                    'required' => $this->isRequired($fieldRules),
+                    'schema' => $schema,
+                ];
+            }
+        }
+
+        $operation = [
+            'tags' => [$tag],
+            'summary' => $reflection['summary'] ?: $this->humanizeSummary($method, $route->uri(), $route->getName()),
+            'operationId' => $this->makeOperationId($method, $route->getName(), $route->uri()),
+            'security' => $requiresAuth ? [['bearerAuth' => []]] : [],
+            'responses' => $this->buildResponses($requiresAuth, $isWrite),
+        ];
+
+        if ($descriptionParts !== []) {
+            $operation['description'] = implode("\n\n", $descriptionParts);
+        }
+
+        if ($parameters !== []) {
+            $operation['parameters'] = $parameters;
+        }
+
+        if ($isWrite && $rules !== []) {
+            $operation['requestBody'] = $this->buildRequestBody($rules);
+        }
+
+        return $operation;
+    }
+
+    private function resolveTag(string $uri): string
+    {
+        $trimmed = Str::after($uri, 'api/v1/');
+
+        if ($trimmed === 'health' || $trimmed === 'app-config' || str_starts_with($trimmed, 'catalog') || str_starts_with($trimmed, 'webhooks')) {
+            return 'Public & Webhooks';
+        }
+
+        if (str_starts_with($trimmed, 'auth/') || str_starts_with($trimmed, 'staff/auth/')) {
+            return 'Authentication';
+        }
+
+        if (str_starts_with($trimmed, 'staff/')) {
+            $segment = Str::before(Str::after($trimmed, 'staff/'), '/');
+            $group = match ($segment) {
+                'me', 'calendar', 'lookups', 'global-search', 'search', 'server-time', 'dashboard', 'college-admin', 'faculty', 'devices', 'notifications', 'notification-preferences' => 'Core & Dashboard',
+                'admissions', 'enquiries', 'visitors', 'follow-ups', 'referral-reports' => 'Admissions & Enquiries',
+                'students', 'my-mentees', 'mentor-allocations' => 'Students & Mentoring',
+                'fees', 'fee-structures', 'component-payments', 'payment-reminders', 'payments' => 'Fees & Payments',
+                'attendance', 'attendance-settings', 'leave', 'leaves' => 'Attendance & Leave',
+                'academics', 'timetable', 'time-slots', 'labs', 'syllabus', 'marks', 'daily-updates', 'announcements' => 'Academics & Timetable',
+                'hr', 'payroll', 'salary', 'staff' => 'HR & Payroll',
+                'finance', 'assets', 'expenses' => 'Finance & Assets',
+                'documents', 'certificates', 'templates', 'approvals' => 'Documents & Approvals',
+                'placement', 'placements', 'ojt', 'practice', 'learning', 'learners' => 'Placement & Learning',
+                'reports', 'analytics' => 'Reports & Analytics',
+                'users', 'roles', 'permissions', 'webhooks', 'settings', 'system', 'audit-logs', 'calls' => 'System & Calls',
+                default => Str::headline($segment),
+            };
+
+            return 'Staff - '.$group;
+        }
+
+        return 'Student Portal';
     }
 
     /**
-     * @OA\Get(
-     *     path="/api/dashboard/my-payment-data",
-     *     operationId="getMyPaymentData",
-     *     tags={"Dashboard"},
-     *     summary="Get payment data",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(response=200, description="Payment data retrieved")
-     * )
+     * @return array{method: ?ReflectionMethod, summary: string, doc: string}
      */
-    public function getMyPaymentData() {}
+    private function reflectAction(string $action): array
+    {
+        if (! str_contains($action, '@')) {
+            return ['method' => null, 'summary' => '', 'doc' => ''];
+        }
+
+        [$class, $method] = explode('@', $action, 2);
+        if (! class_exists($class) || ! method_exists($class, $method)) {
+            return ['method' => null, 'summary' => '', 'doc' => ''];
+        }
+
+        $ref = new ReflectionMethod($class, $method);
+        $docComment = $ref->getDocComment() ?: '';
+        $summary = '';
+        $doc = '';
+
+        if ($docComment !== '') {
+            $lines = array_values(array_filter(array_map(function (string $line) {
+                $clean = trim(preg_replace('/^\s*\/?\*+\/?\s?/', '', $line) ?? '');
+
+                return str_starts_with($clean, '@') ? '' : $clean;
+            }, explode("\n", $docComment)), fn (string $line) => $line !== ''));
+
+            if ($lines !== []) {
+                $summary = $lines[0];
+                if (count($lines) > 1) {
+                    $doc = implode("\n", array_slice($lines, 1));
+                }
+            }
+        }
+
+        return ['method' => $ref, 'summary' => $summary, 'doc' => $doc];
+    }
 
     /**
-     * @OA\Get(
-     *     path="/api/dashboard/my-activities",
-     *     operationId="getMyActivities",
-     *     tags={"Dashboard"},
-     *     summary="Get user activities",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(response=200, description="Activities retrieved")
-     * )
+     * @param  array<int, string>  $middlewares
+     * @return array<int, string>
      */
-    public function getMyActivities() {}
+    private function formatMiddlewareNotes(array $middlewares): array
+    {
+        $notes = [];
+        foreach ($middlewares as $mw) {
+            if (str_starts_with($mw, 'abilities:')) {
+                $notes[] = 'Ability: `'.Str::after($mw, 'abilities:').'`';
+            } elseif (str_starts_with($mw, 'role:')) {
+                $notes[] = 'Role: `'.Str::after($mw, 'role:').'`';
+            } elseif (str_starts_with($mw, 'permission:')) {
+                $notes[] = 'Permission: `'.Str::after($mw, 'permission:').'`';
+            } elseif (str_starts_with($mw, 'role_or_permission:')) {
+                $notes[] = 'Role/Permission: `'.Str::after($mw, 'role_or_permission:').'`';
+            } elseif (str_starts_with($mw, 'throttle:')) {
+                $notes[] = 'Throttle: `'.Str::after($mw, 'throttle:').'`';
+            }
+        }
+
+        return $notes;
+    }
 
     /**
-     * @OA\Post(
-     *     path="/api/attendance",
-     *     operationId="submitAttendance",
-     *     tags={"Attendance"},
-     *     summary="Submit attendance record",
-     *     description="Submit attendance record from biometric device or manual entry",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Parameter(
-     *         name="X-API-KEY",
-     *         in="header",
-     *         required=true,
-     *         description="Biometric device API key",
-     *
-     *         @OA\Schema(type="string")
-     *     ),
-     *
-     *     @OA\RequestBody(
-     *         required=true,
-     *
-     *         @OA\JsonContent(
-     *             required={"enrollment_number"},
-     *
-     *             @OA\Property(property="enrollment_number", type="string", example="ENR-12345678"),
-     *             @OA\Property(property="timestamp", type="integer", example=1672531200, description="Unix timestamp (optional)")
-     *         )
-     *     ),
-     *
-     *     @OA\Response(
-     *         response=200,
-     *         description="Attendance recorded successfully"
-     *     )
-     * )
+     * @return array<int, array<string, mixed>>
      */
-    public function submitAttendance() {}
+    private function extractPathParameters(string $uri): array
+    {
+        preg_match_all('/\{(\w+)(\??)\}/', $uri, $matches, PREG_SET_ORDER);
+        $params = [];
+
+        foreach ($matches as $match) {
+            $params[] = [
+                'name' => $match[1],
+                'in' => 'path',
+                'required' => true,
+                'schema' => ['type' => 'string'],
+            ];
+        }
+
+        return $params;
+    }
 
     /**
-     * @OA\Get(
-     *     path="/api/notifications",
-     *     operationId="getNotifications",
-     *     tags={"Notifications"},
-     *     summary="Get notifications",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(response=200, description="List of notifications")
-     * )
+     * @return array<string, mixed>
      */
-    public function getNotifications() {}
+    private function extractFormRequestRules(?ReflectionMethod $method): array
+    {
+        if ($method === null) {
+            return [];
+        }
+
+        foreach ($method->getParameters() as $param) {
+            $type = $param->getType();
+            if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
+                continue;
+            }
+
+            $className = $type->getName();
+            if (! is_subclass_of($className, FormRequest::class)) {
+                continue;
+            }
+
+            try {
+                $instance = new $className;
+                if (method_exists($instance, 'rules')) {
+                    /** @var array<string, mixed> */
+                    return $instance->rules();
+                }
+            } catch (Throwable) {
+                return [];
+            }
+        }
+
+        return [];
+    }
 
     /**
-     * @OA\Get(
-     *     path="/api/attendance/today",
-     *     operationId="getTodayAttendance",
-     *     tags={"Attendance"},
-     *     summary="Get today's attendance",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(response=200, description="Attendance records retrieved")
-     * )
+     * @param  array<string, mixed>  $rules
+     * @return array<string, mixed>
      */
-    public function getTodayAttendance() {}
+    private function buildRequestBody(array $rules): array
+    {
+        $properties = [];
+        $required = [];
+        $hasFile = false;
+
+        foreach ($rules as $field => $fieldRules) {
+            if (str_contains($field, '*')) {
+                continue;
+            }
+
+            $schema = $this->rulesToSchema($fieldRules);
+            if (($schema['format'] ?? null) === 'binary') {
+                $hasFile = true;
+            }
+
+            $properties[$field] = $schema;
+            if ($this->isRequired($fieldRules)) {
+                $required[] = $field;
+            }
+        }
+
+        $schemaObj = [
+            'type' => 'object',
+            'properties' => $properties ?: (object) [],
+        ];
+
+        if ($required !== []) {
+            $schemaObj['required'] = $required;
+        }
+
+        $contentType = $hasFile ? 'multipart/form-data' : 'application/json';
+
+        return [
+            'required' => $required !== [],
+            'content' => [
+                $contentType => [
+                    'schema' => $schemaObj,
+                ],
+            ],
+        ];
+    }
 
     /**
-     * @OA\Get(
-     *     path="/api/attendance/stats/today",
-     *     operationId="getTodayStats",
-     *     tags={"Attendance"},
-     *     summary="Get today's attendance stats",
-     *     security={{"bearerAuth":{}}},
-     *
-     *     @OA\Response(response=200, description="Statistics retrieved")
-     * )
+     * @return array<string, mixed>
      */
-    public function getTodayStats() {}
+    private function rulesToSchema(mixed $rules): array
+    {
+        $list = $this->normalizeRules($rules);
+        $schema = ['type' => 'string'];
+
+        foreach ($list as $rule) {
+            if (! is_string($rule)) {
+                continue;
+            }
+
+            $lower = strtolower($rule);
+            if ($lower === 'integer' || $lower === 'int') {
+                $schema['type'] = 'integer';
+            } elseif ($lower === 'numeric' || $lower === 'decimal') {
+                $schema['type'] = 'number';
+            } elseif ($lower === 'boolean' || $lower === 'bool') {
+                $schema['type'] = 'boolean';
+            } elseif ($lower === 'array') {
+                $schema['type'] = 'array';
+                $schema['items'] = ['type' => 'string'];
+            } elseif ($lower === 'email') {
+                $schema['format'] = 'email';
+            } elseif ($lower === 'date' || str_starts_with($lower, 'date_format:')) {
+                $schema['format'] = 'date';
+            } elseif ($lower === 'file' || $lower === 'image' || str_starts_with($lower, 'mimes:')) {
+                $schema['type'] = 'string';
+                $schema['format'] = 'binary';
+            } elseif (str_starts_with($lower, 'in:')) {
+                $schema['enum'] = explode(',', substr($rule, 3));
+            } elseif ($lower === 'nullable') {
+                $schema['nullable'] = true;
+            }
+        }
+
+        return $schema;
+    }
+
+    private function isRequired(mixed $rules): bool
+    {
+        foreach ($this->normalizeRules($rules) as $rule) {
+            if (is_string($rule) && strtolower($rule) === 'required') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function normalizeRules(mixed $rules): array
+    {
+        if (is_string($rules)) {
+            return explode('|', $rules);
+        }
+
+        return is_array($rules) ? $rules : [];
+    }
+
+    private function humanizeSummary(string $method, string $uri, ?string $name): string
+    {
+        if ($name) {
+            $clean = Str::after($name, 'api.v1.');
+            $clean = str_replace(['staff.', '.', '-', '_'], ['', ' ', ' ', ' '], $clean);
+
+            return Str::ucfirst(trim($clean));
+        }
+
+        return strtoupper($method).' /'.$uri;
+    }
+
+    private function makeOperationId(string $method, ?string $name, string $uri): string
+    {
+        $base = $name ?: preg_replace('/[^a-zA-Z0-9]+/', '_', $uri);
+
+        return $method.'_'.trim((string) $base, '_');
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function buildResponses(bool $requiresAuth, bool $isWrite): array
+    {
+        $responses = [
+            '200' => [
+                'description' => 'Successful response',
+                'content' => [
+                    'application/json' => [
+                        'schema' => ['$ref' => '#/components/schemas/ApiSuccess'],
+                    ],
+                ],
+            ],
+        ];
+
+        if ($requiresAuth) {
+            $responses['401'] = [
+                'description' => 'Unauthenticated',
+                'content' => [
+                    'application/json' => [
+                        'schema' => ['$ref' => '#/components/schemas/ApiError'],
+                    ],
+                ],
+            ];
+            $responses['403'] = [
+                'description' => 'Forbidden (missing ability, role, or permission)',
+                'content' => [
+                    'application/json' => [
+                        'schema' => ['$ref' => '#/components/schemas/ApiError'],
+                    ],
+                ],
+            ];
+        }
+
+        if ($isWrite) {
+            $responses['422'] = [
+                'description' => 'Validation failed',
+                'content' => [
+                    'application/json' => [
+                        'schema' => ['$ref' => '#/components/schemas/ApiError'],
+                    ],
+                ],
+            ];
+        }
+
+        return $responses;
+    }
 }
