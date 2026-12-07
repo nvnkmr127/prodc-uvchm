@@ -6,11 +6,12 @@ use App\Models\LearningLesson;
 use App\Services\AiPracticeService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-class GenerateLessonQuestions implements ShouldQueue
+class GenerateLessonQuestions implements ShouldQueue, ShouldQueueAfterCommit
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -18,8 +19,6 @@ class GenerateLessonQuestions implements ShouldQueue
 
     /** @var list<int> */
     public array $backoff = [60, 300, 900];
-
-    public bool $afterCommit = true;
 
     public function __construct(public int $lessonId) {}
 

@@ -9,11 +9,12 @@ use App\Models\Student;
 use App\Services\Push\FcmSender;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-class SendPush implements ShouldQueue
+class SendPush implements ShouldQueue, ShouldQueueAfterCommit
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -21,8 +22,6 @@ class SendPush implements ShouldQueue
 
     /** @var list<int> */
     public array $backoff = [60, 300, 900];
-
-    public bool $afterCommit = true;
 
     /**
      * @param  array<string, scalar|null>  $data
