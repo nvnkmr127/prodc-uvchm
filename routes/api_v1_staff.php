@@ -606,6 +606,7 @@ Route::middleware('role:super-admin|admin|college-admin')->group(function () {
     Route::post('/learning/modules/{module}/lessons', [StaffLearningAdminController::class, 'storeLesson'])->name('learning.lessons.store');
     Route::post('/learning/unlock', [StaffLearningAdminController::class, 'unlockCourse'])->name('learning.unlock');
     Route::post('/learning/lessons/{lesson}/transcript', [StaffQuestionBankController::class, 'storeTranscript'])->name('learning.lessons.transcript');
+    Route::post('/learning/lessons/{lesson}/questions', [StaffQuestionBankController::class, 'store'])->name('learning.lessons.questions.store');
     Route::get('/learning/questions', [StaffQuestionBankController::class, 'index'])->name('learning.questions.index');
     Route::put('/learning/questions/{question}', [StaffQuestionBankController::class, 'update'])->name('learning.questions.update');
     Route::post('/learning/questions/{question}/approve', [StaffQuestionBankController::class, 'approve'])->name('learning.questions.approve');

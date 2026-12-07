@@ -7,6 +7,7 @@ use App\Models\InterviewSession;
 use App\Models\LearningCourse;
 use App\Models\LearningLesson;
 use App\Models\LearningModule;
+use App\Models\LearningProgress;
 use App\Models\LessonQuestion;
 use App\Models\LessonTranscript;
 use App\Models\Student;
@@ -113,6 +114,51 @@ class QuestionBankTest extends TestCase
             ->postJson("/api/v1/staff/learning/questions/{$draft->id}/reject")
             ->assertOk()
             ->assertJsonPath('data.status', 'rejected');
+    }
+
+    public function test_admin_written_question_is_saved_approved_and_validated(): void
+    {
+        $lesson = $this->lesson();
+        $token = $this->staffToken('college-admin');
+
+        $this->withToken($token)
+            ->postJson("/api/v1/staff/learning/lessons/{$lesson->id}/questions", [
+                'type' => 'mcq', 'question' => 'Ideal fridge temperature?', 'options' => ['1-4 °C', '10 °C'], 'answer' => '1-4 °C',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.generated_by', 'faculty');
+
+        $this->withToken($token)
+            ->postJson("/api/v1/staff/learning/lessons/{$lesson->id}/questions", [
+                'type' => 'mcq', 'question' => 'Broken', 'options' => ['A', 'B'], 'answer' => 'C',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'INVALID_QUESTION');
+    }
+
+    public function test_interview_uses_bank_questions_and_marks_against_transcript(): void
+    {
+        $lesson = $this->lesson();
+        $this->storedQuestion($lesson, 'approved');
+        LessonTranscript::create(['lesson_id' => $lesson->id, 'language' => 'en', 'source' => 'manual', 'text' => 'Chill food at 1 to 4 degrees.']);
+
+        $student = Student::factory()->create(['status' => 'active']);
+        LearningProgress::create(['owner_type' => $student->getMorphClass(), 'owner_id' => $student->id, 'lesson_id' => $lesson->id, 'watched_seconds' => 600, 'completed_at' => now()]);
+        $token = $student->createToken('Phone', ['student'])->plainTextToken;
+
+        Http::fake(['ai.test/*' => Http::response(['choices' => [['message' => ['content' => 'Tell me about yourself.']]]])]);
+
+        $id = $this->withToken($token)
+            ->postJson('/api/v1/interviews', ['role' => 'Front Office', 'minutes' => 10])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->withToken($token)->postJson("/api/v1/interviews/{$id}/answer", ['answer' => 'I love service.'])->assertOk();
+        $this->withToken($token)->postJson("/api/v1/interviews/{$id}/finish")->assertOk();
+
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages']), 'model answer: Before'));
+        Http::assertSent(fn ($r) => str_contains(json_encode($r['messages']), 'Chill food at 1 to 4 degrees.'));
     }
 
     public function test_faculty_cannot_manage_question_bank(): void

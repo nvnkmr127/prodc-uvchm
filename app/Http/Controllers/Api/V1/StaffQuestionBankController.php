@@ -64,20 +64,41 @@ class StaffQuestionBankController extends Controller
         ]);
     }
 
+    public function store(Request $request, LearningLesson $lesson, AiPracticeService $service): JsonResponse
+    {
+        $data = $request->validate(['type' => ['required', Rule::in(['mcq', 'short'])]] + $this->questionRules('required'));
+
+        try {
+            $question = $service->createQuestion($lesson, $data, (int) $request->user()?->id);
+        } catch (RuntimeException $e) {
+            return ApiResponse::fail('INVALID_QUESTION', $e->getMessage(), 422);
+        }
+
+        return ApiResponse::ok($question, status: 201);
+    }
+
     public function update(Request $request, LessonQuestion $question, AiPracticeService $service): JsonResponse
     {
-        $changes = $request->validate([
-            'question' => ['sometimes', 'string', 'max:2000'],
+        $changes = $request->validate($this->questionRules('sometimes'));
+
+        return $this->review($request, $question, $question->status, $changes, $service);
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function questionRules(string $presence): array
+    {
+        return [
+            'question' => [$presence, 'string', 'max:2000'],
             'options' => ['sometimes', 'nullable', 'array', 'max:6'],
             'options.*' => ['string', 'max:500'],
-            'answer' => ['sometimes', 'string', 'max:2000'],
+            'answer' => [$presence, 'string', 'max:2000'],
             'explanation' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'difficulty' => ['sometimes', Rule::in(['easy', 'medium', 'hard'])],
             'topic_tags' => ['sometimes', 'array', 'max:3'],
             'topic_tags.*' => ['string', 'max:50'],
-        ]);
-
-        return $this->review($request, $question, $question->status, $changes, $service);
+        ];
     }
 
     public function approve(Request $request, LessonQuestion $question, AiPracticeService $service): JsonResponse

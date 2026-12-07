@@ -30,6 +30,10 @@ class AiPracticeService
 
     private const TRANSCRIPT_PROMPT_CHARS = 24000;
 
+    private const INTERVIEW_BANK_QUESTIONS = 8;
+
+    private const INTERVIEW_TRANSCRIPT_CHARS = 8000;
+
     public function buildQuiz(Model $owner): QuizAttempt
     {
         $watchedLessonIds = $this->watchedLessonIds($owner);
@@ -333,6 +337,28 @@ class AiPracticeService
     }
 
     /**
+     * Staff-written questions skip the draft step: the author is the reviewer.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function createQuestion(LearningLesson $lesson, array $input, int $authorId): LessonQuestion
+    {
+        $clean = $this->cleanGeneratedQuestion($input);
+
+        if ($clean === null) {
+            throw new RuntimeException('Question is incomplete: MCQ needs 2-6 options and the answer must be one of them.');
+        }
+
+        return LessonQuestion::create($clean + [
+            'lesson_id' => $lesson->id,
+            'status' => 'approved',
+            'generated_by' => 'faculty',
+            'reviewed_by' => $authorId,
+            'reviewed_at' => now(),
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $changes
      */
     public function reviewQuestion(LessonQuestion $question, string $status, int $reviewerId, array $changes = []): LessonQuestion
@@ -512,6 +538,11 @@ class AiPracticeService
             $subjectContext = " The student has studied: {$titles}.";
         }
 
+        $bank = $this->interviewBankQuestions($session);
+        if ($bank !== '') {
+            $subjectContext .= " For subject questions, draw on these approved questions from the student's lessons:\n{$bank}\n";
+        }
+
         return "You are a hospitality industry interviewer for a {$role} position. "
             ."Conduct a {$minutes}-minute mock interview with about {$questionCount} questions. "
             ."Mix role-specific, HR, and subject questions.{$subjectContext} "
@@ -520,15 +551,61 @@ class AiPracticeService
     }
 
     /**
+     * Seeded by session id so every turn of one interview sees the same questions.
+     */
+    private function interviewBankQuestions(InterviewSession $session): string
+    {
+        if (empty($session->lesson_ids)) {
+            return '';
+        }
+
+        return LessonQuestion::whereIn('lesson_id', $session->lesson_ids)
+            ->where('status', 'approved')
+            ->inRandomOrder($session->id)
+            ->take(self::INTERVIEW_BANK_QUESTIONS)
+            ->get(['question', 'answer'])
+            ->map(fn ($q) => "- {$q->question} (model answer: {$q->answer})")
+            ->implode("\n");
+    }
+
+    /**
+     * What UVCHM taught on the lessons used, so subject answers are marked against it.
+     */
+    private function interviewTranscriptExcerpts(InterviewSession $session): string
+    {
+        if (empty($session->lesson_ids)) {
+            return '';
+        }
+
+        $transcripts = LessonTranscript::whereIn('lesson_id', $session->lesson_ids)
+            ->where('language', 'en')
+            ->get(['lesson_id', 'text']);
+
+        if ($transcripts->isEmpty()) {
+            return '';
+        }
+
+        // ponytail: equal slice per lesson from the start; pick passages by relevance if marking feels off.
+        $perLesson = intdiv(self::INTERVIEW_TRANSCRIPT_CHARS, $transcripts->count());
+
+        return $transcripts->map(fn ($t) => mb_substr($t->text, 0, $perLesson))->implode("\n---\n");
+    }
+
+    /**
      * @return array{scores: array<string, float>, summary: string, tokens: int, turn_feedback: array<int, array{feedback: string, score: int}>}
      */
     private function scoreInterview(InterviewSession $session, $turns): array
     {
-        $qa = $turns->map(fn ($t) => "Q: {$t->question}\nA: {$t->answer}")->implode("\n\n");
+        $qa = $turns->map(fn ($t) => "Q{$t->position}: {$t->question}\nA: {$t->answer}")->implode("\n\n");
+
+        $material = $this->interviewTranscriptExcerpts($session);
+        $grounding = $material === ''
+            ? ''
+            : "\n\nCourse material the student was taught (mark subject accuracy against this, not general knowledge):\n{$material}";
 
         $result = $this->chat([
             ['role' => 'system', 'content' => 'Score this hospitality mock interview. Return JSON: {"scores":{"accuracy":N,"clarity":N,"professionalism":N,"confidence":N},"summary":"2-3 sentences","turns":[{"position":N,"score":N,"feedback":"one tip"}]}. Each score 1-5.'],
-            ['role' => 'user', 'content' => "Role: {$session->role}\n\n{$qa}"],
+            ['role' => 'user', 'content' => "Role: {$session->role}{$grounding}\n\nInterview:\n{$qa}"],
         ]);
 
         $parsed = $this->decodeJson($result);
