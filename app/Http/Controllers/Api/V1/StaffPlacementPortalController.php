@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PlacementAuthController;
 use App\Http\Controllers\Admin\PlacementController;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
+use App\Models\InterviewSession;
 use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,19 @@ class StaffPlacementPortalController extends Controller
             'id', 'name', 'enrollment_number', 'placement_status', 'placed_at', 'placement_designation', 'current_employer',
         ]);
 
-        return ApiResponse::ok($p->items(), [
+        $interviews = InterviewSession::query()
+            ->whereIn('student_id', $p->getCollection()->pluck('id'))
+            ->where('status', 'finished')
+            ->latest('finished_at')
+            ->get(['id', 'student_id', 'role', 'scores', 'summary', 'finished_at'])
+            ->unique('student_id')
+            ->keyBy('student_id');
+
+        $items = $p->getCollection()->map(fn (Student $s) => $s->toArray() + [
+            'latest_interview' => $interviews->get($s->id)?->only(['id', 'role', 'scores', 'summary', 'finished_at']),
+        ]);
+
+        return ApiResponse::ok($items->all(), [
             'current_page' => $p->currentPage(),
             'last_page' => $p->lastPage(),
             'total' => $p->total(),

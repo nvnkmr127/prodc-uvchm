@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Jobs\GenerateLessonQuestions;
 use App\Models\InterviewSession;
 use App\Models\InterviewTurn;
 use App\Models\LearningLesson;
 use App\Models\LearningProgress;
 use App\Models\LessonQuestion;
+use App\Models\LessonTranscript;
 use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\Student;
@@ -25,6 +27,8 @@ class AiPracticeService
     private const WEAK_TOPIC_MIN_ANSWERS = 5;
 
     private const WEAK_TOPIC_LIMIT = 10;
+
+    private const TRANSCRIPT_PROMPT_CHARS = 24000;
 
     public function buildQuiz(Model $owner): QuizAttempt
     {
@@ -261,6 +265,150 @@ class AiPracticeService
         ];
     }
 
+    /**
+     * @param  array<int, array{start: float, end: float, text: string}>|null  $segments
+     */
+    public function saveTranscript(LearningLesson $lesson, string $text, string $source, ?array $segments, ?int $uploadedBy): LessonTranscript
+    {
+        $transcript = LessonTranscript::updateOrCreate(
+            ['lesson_id' => $lesson->id, 'language' => 'en'],
+            [
+                'text' => $text,
+                'source' => $source,
+                'segments' => $segments,
+                'word_count' => str_word_count($text),
+                'uploaded_by' => $uploadedBy,
+            ],
+        );
+
+        GenerateLessonQuestions::dispatch($lesson->id);
+
+        return $transcript;
+    }
+
+    /**
+     * Replaces the lesson's unreviewed AI drafts; approved and rejected questions are kept.
+     */
+    public function generateQuestions(LearningLesson $lesson): int
+    {
+        $transcript = LessonTranscript::where('lesson_id', $lesson->id)->where('language', 'en')->first();
+
+        if (! $transcript) {
+            return 0;
+        }
+
+        // ponytail: first 24k chars only; chunk the transcript if lessons outgrow the model's context.
+        $text = mb_substr($transcript->text, 0, self::TRANSCRIPT_PROMPT_CHARS);
+
+        $result = $this->chat([
+            ['role' => 'system', 'content' => 'You write exam questions for a hotel-management college from a lesson transcript. '
+                .'Return only JSON: {"questions":[{"type":"mcq"|"short","question":"...","options":["..."] (mcq only, 4 items),'
+                .'"answer":"exact option text for mcq, model answer for short","explanation":"one sentence",'
+                .'"difficulty":"easy"|"medium"|"hard","topic_tags":["1-3 short lowercase topics"]}]}. '
+                .'Write 10-15 questions, about two thirds mcq. Use only facts stated in the transcript.'],
+            ['role' => 'user', 'content' => "Lesson: {$lesson->title}\n\nTranscript:\n{$text}"],
+        ]);
+
+        $questions = collect($this->decodeJson($result)['questions'] ?? [])
+            ->map(fn ($q) => is_array($q) ? $this->cleanGeneratedQuestion($q) : null)
+            ->filter()
+            ->values();
+
+        if ($questions->isEmpty()) {
+            throw new RuntimeException("AI returned no usable questions for lesson {$lesson->id}.");
+        }
+
+        DB::transaction(function () use ($lesson, $questions) {
+            LessonQuestion::where('lesson_id', $lesson->id)
+                ->where('generated_by', 'ai')
+                ->where('status', 'draft')
+                ->delete();
+
+            foreach ($questions as $q) {
+                LessonQuestion::create($q + ['lesson_id' => $lesson->id, 'status' => 'draft', 'generated_by' => 'ai']);
+            }
+        });
+
+        return $questions->count();
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public function reviewQuestion(LessonQuestion $question, string $status, int $reviewerId, array $changes = []): LessonQuestion
+    {
+        $merged = array_merge($question->only(['type', 'question', 'options', 'answer', 'explanation', 'difficulty', 'topic_tags']), $changes);
+
+        if ($status === 'approved' && $this->cleanGeneratedQuestion($merged) === null) {
+            throw new RuntimeException('Question is incomplete: MCQ needs 2-6 options and the answer must be one of them.');
+        }
+
+        $question->update($changes + [
+            'status' => $status,
+            'reviewed_by' => $reviewerId,
+            'reviewed_at' => now(),
+        ]);
+
+        return $question->fresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $q
+     * @return array<string, mixed>|null
+     */
+    private function cleanGeneratedQuestion(array $q): ?array
+    {
+        $type = $q['type'] ?? null;
+        $question = trim((string) ($q['question'] ?? ''));
+        $answer = trim((string) ($q['answer'] ?? ''));
+
+        if (! in_array($type, ['mcq', 'short'], true) || $question === '' || $answer === '') {
+            return null;
+        }
+
+        $options = null;
+        if ($type === 'mcq') {
+            $options = array_values(array_filter(array_map(fn ($o) => trim((string) $o), (array) ($q['options'] ?? []))));
+            if (count($options) < 2 || count($options) > 6 || ! in_array($answer, $options, true)) {
+                return null;
+            }
+        }
+
+        $tags = array_slice(array_values(array_filter(array_map(
+            fn ($t) => mb_strtolower(trim((string) $t)),
+            (array) ($q['topic_tags'] ?? []),
+        ))), 0, 3);
+
+        return [
+            'type' => $type,
+            'question' => $question,
+            'options' => $options,
+            'answer' => $answer,
+            'explanation' => isset($q['explanation']) ? trim((string) $q['explanation']) : null,
+            'difficulty' => in_array($q['difficulty'] ?? null, ['easy', 'medium', 'hard'], true) ? $q['difficulty'] : 'medium',
+            'topic_tags' => $tags,
+        ];
+    }
+
+    /**
+     * Models often wrap JSON in ``` fences or add a sentence around it.
+     *
+     * @return array<string, mixed>
+     */
+    private function decodeJson(string $raw): array
+    {
+        $start = strpos($raw, '{');
+        $end = strrpos($raw, '}');
+
+        if ($start === false || $end === false) {
+            return [];
+        }
+
+        $decoded = json_decode(substr($raw, $start, $end - $start + 1), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
     private function watchedLessonIds(Model $owner): Collection
     {
         return LearningProgress::where('owner_type', $owner->getMorphClass())
@@ -318,7 +466,7 @@ class AiPracticeService
             ['role' => 'user', 'content' => "Question: {$question->question}\nModel answer: {$question->answer}\nStudent answer: {$response}"],
         ]);
 
-        $parsed = json_decode($result, true);
+        $parsed = $this->decodeJson($result);
 
         return [
             'score' => (int) ($parsed['score'] ?? 3),
@@ -383,7 +531,7 @@ class AiPracticeService
             ['role' => 'user', 'content' => "Role: {$session->role}\n\n{$qa}"],
         ]);
 
-        $parsed = json_decode($result, true) ?? [];
+        $parsed = $this->decodeJson($result);
         $scores = $parsed['scores'] ?? ['accuracy' => 3, 'clarity' => 3, 'professionalism' => 3, 'confidence' => 3];
         $summary = $parsed['summary'] ?? 'Interview completed.';
 

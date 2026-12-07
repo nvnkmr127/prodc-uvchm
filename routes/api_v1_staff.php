@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\StaffOjtController;
 use App\Http\Controllers\Api\V1\StaffPlacementController;
 use App\Http\Controllers\Api\V1\StaffPlacementPortalController;
 use App\Http\Controllers\Api\V1\StaffPracticeController;
+use App\Http\Controllers\Api\V1\StaffQuestionBankController;
 use App\Http\Controllers\Api\V1\Students\StaffMentorAllocationController;
 use App\Http\Controllers\Api\V1\Students\StaffStudentController;
 use App\Http\Controllers\Api\V1\Students\StaffStudentExtrasController;
@@ -604,6 +605,11 @@ Route::middleware('role:super-admin|admin|college-admin')->group(function () {
     Route::post('/learning/courses/{course}/modules', [StaffLearningAdminController::class, 'storeModule'])->name('learning.modules.store');
     Route::post('/learning/modules/{module}/lessons', [StaffLearningAdminController::class, 'storeLesson'])->name('learning.lessons.store');
     Route::post('/learning/unlock', [StaffLearningAdminController::class, 'unlockCourse'])->name('learning.unlock');
+    Route::post('/learning/lessons/{lesson}/transcript', [StaffQuestionBankController::class, 'storeTranscript'])->name('learning.lessons.transcript');
+    Route::get('/learning/questions', [StaffQuestionBankController::class, 'index'])->name('learning.questions.index');
+    Route::put('/learning/questions/{question}', [StaffQuestionBankController::class, 'update'])->name('learning.questions.update');
+    Route::post('/learning/questions/{question}/approve', [StaffQuestionBankController::class, 'approve'])->name('learning.questions.approve');
+    Route::post('/learning/questions/{question}/reject', [StaffQuestionBankController::class, 'reject'])->name('learning.questions.reject');
 });
 
 Route::middleware('permission:manage admissions')->group(function () {
