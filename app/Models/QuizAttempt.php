@@ -12,15 +12,12 @@ class QuizAttempt extends Model
         'owner_type', 'owner_id', 'lesson_ids', 'score', 'max_score', 'submitted_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'lesson_ids' => 'array',
-            'score' => 'integer',
-            'max_score' => 'integer',
-            'submitted_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'lesson_ids' => 'array',
+        'score' => 'integer',
+        'max_score' => 'integer',
+        'submitted_at' => 'datetime',
+    ];
 
     public function owner(): MorphTo
     {

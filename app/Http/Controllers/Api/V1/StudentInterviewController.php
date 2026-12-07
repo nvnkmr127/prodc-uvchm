@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\InterviewSession;
+use App\Models\Student;
 use App\Services\AiPracticeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,12 +21,15 @@ class StudentInterviewController extends Controller
     public function store(Request $request, AiPracticeService $service): JsonResponse
     {
         $data = $request->validate([
-            'role' => ['required', 'string', 'in:' . implode(',', self::VALID_ROLES)],
+            'role' => ['required', 'string', 'in:'.implode(',', self::VALID_ROLES)],
             'minutes' => ['required', 'integer', 'in:10,20'],
         ]);
 
+        /** @var Student $student */
+        $student = $request->user();
+
         try {
-            $session = $service->startInterview($request->user(), $data['role'], $data['minutes']);
+            $session = $service->startInterview($student, $data['role'], (int) $data['minutes']);
         } catch (RuntimeException $e) {
             return ApiResponse::fail('INTERVIEW_ERROR', $e->getMessage(), 422);
         }

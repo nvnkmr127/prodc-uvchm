@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\StaffMentoringController;
 use App\Http\Controllers\Api\V1\StaffOjtController;
 use App\Http\Controllers\Api\V1\StaffPlacementController;
 use App\Http\Controllers\Api\V1\StaffPlacementPortalController;
+use App\Http\Controllers\Api\V1\StaffPracticeController;
 use App\Http\Controllers\Api\V1\Students\StaffMentorAllocationController;
 use App\Http\Controllers\Api\V1\Students\StaffStudentController;
 use App\Http\Controllers\Api\V1\Students\StaffStudentExtrasController;
@@ -83,6 +84,7 @@ Route::middleware('throttle:api-v1-read')->group(function () {
 
     Route::middleware('role:faculty|staff|super-admin|admin|college-admin')->group(function () {
         Route::get('/daily-updates', [StaffDailyUpdateController::class, 'index'])->name('daily-updates.index');
+        Route::get('/practice/batch/{batch}/weak-topics', [StaffPracticeController::class, 'weakTopics'])->name('practice.weak-topics');
     });
 
     Route::get('/devices', [StaffDeviceController::class, 'myDevices'])->name('devices.index');

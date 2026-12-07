@@ -56,7 +56,7 @@ class StudentQuizController extends Controller
             ->where('owner_id', $owner->getKey())
             ->whereNotNull('submitted_at')
             ->latest('submitted_at')
-            ->paginate($request->integer('per_page', 20, 1));
+            ->paginate(min(max($request->integer('per_page', 20), 1), 100));
 
         return ApiResponse::ok(
             $attempts->through(fn (QuizAttempt $a) => [

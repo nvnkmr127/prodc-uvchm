@@ -13,17 +13,14 @@ class InterviewSession extends Model
         'scores', 'summary', 'model', 'tokens_used', 'started_at', 'finished_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'lesson_ids' => 'array',
-            'scores' => 'array',
-            'minutes' => 'integer',
-            'tokens_used' => 'integer',
-            'started_at' => 'datetime',
-            'finished_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'lesson_ids' => 'array',
+        'scores' => 'array',
+        'minutes' => 'integer',
+        'tokens_used' => 'integer',
+        'started_at' => 'datetime',
+        'finished_at' => 'datetime',
+    ];
 
     public function student(): BelongsTo
     {

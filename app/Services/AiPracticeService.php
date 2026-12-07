@@ -12,13 +12,19 @@ use App\Models\QuizAttemptAnswer;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class AiPracticeService
 {
     private const QUIZ_SIZE = 10;
+
     private const INTERVIEW_LIMIT_PER_MONTH = 4;
+
+    private const WEAK_TOPIC_MIN_ANSWERS = 5;
+
+    private const WEAK_TOPIC_LIMIT = 10;
 
     public function buildQuiz(Model $owner): QuizAttempt
     {
@@ -97,7 +103,7 @@ class AiPracticeService
             ->count();
 
         if ($count >= self::INTERVIEW_LIMIT_PER_MONTH) {
-            throw new RuntimeException('Monthly interview limit reached ('. self::INTERVIEW_LIMIT_PER_MONTH .').');
+            throw new RuntimeException('Monthly interview limit reached ('.self::INTERVIEW_LIMIT_PER_MONTH.').');
         }
 
         $watchedLessonIds = $this->watchedLessonIds($student);
@@ -161,7 +167,7 @@ class AiPracticeService
             'status' => 'finished',
             'scores' => $scoring['scores'],
             'summary' => $scoring['summary'],
-            'tokens_used' => $session->tokens_used + ($scoring['tokens'] ?? 0),
+            'tokens_used' => $session->tokens_used + $scoring['tokens'],
             'finished_at' => now(),
         ]);
 
@@ -208,6 +214,50 @@ class AiPracticeService
             'interviews_this_month' => $interviewsThisMonth,
             'interviews_remaining' => max(0, self::INTERVIEW_LIMIT_PER_MONTH - $interviewsThisMonth),
             'avg_interview_score' => $avgInterview,
+        ];
+    }
+
+    /**
+     * @return array{students_practised: int, topics: array<int, array{topic: string, answers: int, correct: int, accuracy: float}>}
+     */
+    public function batchWeakTopics(int $batchId): array
+    {
+        // Raw table, not Student: its global scope hides batches outside the selected academic year.
+        $studentIds = DB::table('students')->where('batch_id', $batchId)->select('id');
+
+        // ponytail: aggregates in PHP; move to SQL JSON_TABLE if a batch's answers reach 100k+.
+        $rows = DB::table('quiz_attempt_answers')
+            ->join('quiz_attempts', 'quiz_attempts.id', '=', 'quiz_attempt_answers.quiz_attempt_id')
+            ->join('lesson_questions', 'lesson_questions.id', '=', 'quiz_attempt_answers.question_id')
+            ->where('quiz_attempts.owner_type', (new Student)->getMorphClass())
+            ->whereIn('quiz_attempts.owner_id', $studentIds)
+            ->whereNotNull('quiz_attempts.submitted_at')
+            ->get(['quiz_attempts.owner_id', 'lesson_questions.topic_tags', 'quiz_attempt_answers.is_correct']);
+
+        $topics = [];
+        foreach ($rows as $row) {
+            foreach (json_decode((string) $row->topic_tags, true) ?: [] as $tag) {
+                $topics[$tag]['answers'] = ($topics[$tag]['answers'] ?? 0) + 1;
+                $topics[$tag]['correct'] = ($topics[$tag]['correct'] ?? 0) + ($row->is_correct ? 1 : 0);
+            }
+        }
+
+        $ranked = collect($topics)
+            ->filter(fn ($t) => $t['answers'] >= self::WEAK_TOPIC_MIN_ANSWERS)
+            ->map(fn ($t, $tag) => [
+                'topic' => (string) $tag,
+                'answers' => $t['answers'],
+                'correct' => $t['correct'],
+                'accuracy' => round($t['correct'] * 100 / $t['answers'], 1),
+            ])
+            ->sortBy('accuracy')
+            ->take(self::WEAK_TOPIC_LIMIT)
+            ->values()
+            ->all();
+
+        return [
+            'students_practised' => $rows->pluck('owner_id')->unique()->count(),
+            'topics' => $ranked,
         ];
     }
 
@@ -310,15 +360,15 @@ class AiPracticeService
             $lessons = LearningLesson::whereIn('id', $session->lesson_ids)
                 ->with('module')
                 ->get();
-            $titles = $lessons->map(fn ($l) => ($l->module?->title ?? '') . ': ' . $l->title)->implode(', ');
+            $titles = $lessons->map(fn ($l) => ($l->module?->title ?? '').': '.$l->title)->implode(', ');
             $subjectContext = " The student has studied: {$titles}.";
         }
 
         return "You are a hospitality industry interviewer for a {$role} position. "
-            . "Conduct a {$minutes}-minute mock interview with about {$questionCount} questions. "
-            . "Mix role-specific, HR, and subject questions.{$subjectContext} "
-            . "Ask follow-up questions based on answers. Be professional but encouraging. "
-            . "Ask one question at a time, no preamble.";
+            ."Conduct a {$minutes}-minute mock interview with about {$questionCount} questions. "
+            ."Mix role-specific, HR, and subject questions.{$subjectContext} "
+            .'Ask follow-up questions based on answers. Be professional but encouraging. '
+            .'Ask one question at a time, no preamble.';
     }
 
     /**
