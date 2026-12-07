@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\StudentAcademicsController;
 use App\Http\Controllers\Api\V1\StudentAlumniController;
 use App\Http\Controllers\Api\V1\StudentAttendanceController;
 use App\Http\Controllers\Api\V1\StudentAuthController;
+use App\Http\Controllers\Api\V1\StudentLeaveController;
 use App\Http\Controllers\Api\V1\StudentCertificateController;
 use App\Http\Controllers\Api\V1\StudentDailyUpdateController;
 use App\Http\Controllers\Api\V1\StudentDocumentController;
@@ -45,22 +46,26 @@ Route::prefix('auth')->name('auth.')->group(function () {
         ->middleware('throttle:otp-request')
         ->name('student.request-otp');
     Route::post('/student/verify-otp', [StudentAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:otp-verify')
         ->name('student.verify-otp');
 
     Route::post('/parent/request-otp', [ParentAuthController::class, 'requestOtp'])
         ->middleware('throttle:otp-request')
         ->name('parent.request-otp');
     Route::post('/parent/verify-otp', [ParentAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:otp-verify')
         ->name('parent.verify-otp');
 
     Route::post('/learner/request-otp', [LearnerAuthController::class, 'requestOtp'])
         ->middleware('throttle:otp-request')
         ->name('learner.request-otp');
     Route::post('/learner/verify-otp', [LearnerAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:otp-verify')
         ->name('learner.verify-otp');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [StudentAuthController::class, 'logout'])->name('logout');
+        Route::delete('/account', [StudentAuthController::class, 'deleteAccount'])->name('account.destroy');
         Route::post('/device/fcm-token', [NotificationController::class, 'registerFcmToken'])->name('device.fcm-token.store');
         Route::delete('/device/fcm-token', [NotificationController::class, 'unregisterFcmToken'])->name('device.fcm-token.destroy');
     });
@@ -93,11 +98,9 @@ Route::middleware(['auth:sanctum', 'abilities:student', 'throttle:api-v1-read'])
     Route::get('/applications/{application}/offer', [StudentPlacementController::class, 'offerUrl'])->name('applications.offer');
     Route::get('/readiness-score', [StudentPlacementController::class, 'readinessScore'])->name('readiness-score');
     Route::get('/resume', [StudentResumeController::class, 'show'])->name('resume.show');
-    Route::get('/interviews/{interview}', [StudentInterviewController::class, 'show'])->name('interviews.show');
-    Route::get('/practice/summary', [StudentPracticeController::class, 'summary'])->name('practice.summary');
 });
 
-Route::middleware(['auth:sanctum', 'abilities:student'])->group(function () {
+Route::middleware(['auth:sanctum', 'abilities:student', 'throttle:api-v1-write'])->group(function () {
     Route::post('/me/update-request', [StudentProfileController::class, 'requestUpdate'])->name('me.update-request');
     Route::post('/documents', [StudentDocumentController::class, 'store'])->name('documents.store');
     Route::post('/daily-updates/{dailyUpdate}/read', [StudentDailyUpdateController::class, 'markRead'])->name('daily-updates.read');
@@ -109,9 +112,6 @@ Route::middleware(['auth:sanctum', 'abilities:student'])->group(function () {
     Route::put('/resume', [StudentResumeController::class, 'update'])->name('resume.update');
     Route::post('/resume/polish', [StudentResumeController::class, 'polish'])->name('resume.polish');
     Route::post('/resume/render', [StudentResumeController::class, 'render'])->name('resume.render');
-    Route::post('/interviews', [StudentInterviewController::class, 'store'])->name('interviews.store');
-    Route::post('/interviews/{interview}/answer', [StudentInterviewController::class, 'answer'])->name('interviews.answer');
-    Route::post('/interviews/{interview}/finish', [StudentInterviewController::class, 'finish'])->name('interviews.finish');
 });
 
 Route::middleware(['auth:sanctum', 'abilities:parent', 'throttle:api-v1-read'])->group(function () {
@@ -149,7 +149,7 @@ Route::middleware(['auth:sanctum', 'ability:student,alumni', 'throttle:api-v1-re
     Route::get('/alumni', [StudentAlumniController::class, 'index'])->name('alumni.index');
 });
 
-Route::middleware(['auth:sanctum', 'ability:student,alumni'])->group(function () {
+Route::middleware(['auth:sanctum', 'ability:student,alumni', 'throttle:api-v1-write'])->group(function () {
     Route::put('/me/career', [StudentAlumniController::class, 'updateCareer'])->name('me.career');
     Route::post('/me/achievements', [StudentAlumniController::class, 'storeAchievement'])->name('me.achievements.store');
 });
@@ -163,7 +163,7 @@ Route::middleware(['auth:sanctum', 'ability:student,learner', 'throttle:api-v1-r
     Route::get('/quizzes/history', [StudentQuizController::class, 'history'])->name('quizzes.history');
 });
 
-Route::middleware(['auth:sanctum', 'ability:student,learner'])->group(function () {
+Route::middleware(['auth:sanctum', 'ability:student,learner', 'throttle:api-v1-write'])->group(function () {
     Route::post('/courses/{course}/request', [LearningCourseController::class, 'requestPurchase'])->name('courses.request');
     Route::post('/lessons/{lesson}/progress', [LearningCourseController::class, 'updateProgress'])->name('lessons.progress');
     Route::post('/quizzes', [StudentQuizController::class, 'store'])->name('quizzes.store');
@@ -174,13 +174,17 @@ Route::middleware(['auth:sanctum', 'ability:student,learner', 'throttle:content-
     Route::get('/lessons/{lesson}/key', [LearningContentController::class, 'key'])->name('lessons.key');
 });
 
-Route::middleware(['auth:sanctum', 'ability:student,parent,learner'])->group(function () {
+Route::middleware(['auth:sanctum', 'ability:student,parent,learner', 'throttle:api-v1-write'])->group(function () {
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('notification-preferences.update');
 });
 
 Route::prefix('staff/auth')->name('staff.auth.')->group(function () {
-    Route::post('/login', [StaffAuthController::class, 'login'])->name('login');
-    Route::post('/verify-otp', [StaffAuthController::class, 'verifyOtp'])->name('verify-otp');
+    Route::post('/login', [StaffAuthController::class, 'login'])
+        ->middleware('throttle:otp-request')
+        ->name('login');
+    Route::post('/verify-otp', [StaffAuthController::class, 'verifyOtp'])
+        ->middleware('throttle:otp-verify')
+        ->name('verify-otp');
 });

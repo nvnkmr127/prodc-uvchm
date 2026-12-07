@@ -70,6 +70,19 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('ai-interview', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->getKey() ?: $request->ip());
         });
+
+        RateLimiter::for('otp-verify', function (Request $request) {
+            $identifier = strtolower((string) ($request->input('mobile') ?? $request->input('enrollment_number') ?? $request->ip()));
+
+            return [
+                Limit::perMinutes(10, 5)->by('otp-verify|'.$identifier),
+                Limit::perHour(15)->by('otp-verify|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('api-v1-write', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->getKey() ?: $request->ip());
+        });
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
