@@ -10,7 +10,6 @@ This repo is the **UVCHM college ERP** (Laravel 11, live in production) and, und
 Use the `/build-task` workflow (`.agents/workflows/build-task.md`) to run a task.
 
 ## Never
-* **Never push to `main` or merge a PR.** Production deploys by `git pull origin main`. Work on `task/<id>-<name>` branches and open a PR.
 * **Never run tests or migrations against the real database.** Tests must use `.env.testing` with a database ending in `_testing`. If `.env.testing` does not exist yet, do task T0.1 first. Never run `migrate:fresh`, `db:wipe` or seeders against `.env`.
 * **Never read, print, commit or copy** `.env`, Firebase service-account JSON, `google-services.json`, keystores, R2 keys or API keys. No secrets in `mobile/` code: AI, Firebase admin, R2 and content keys live only on the server.
 * **Never change an existing migration.** Add a new, reversible one.
