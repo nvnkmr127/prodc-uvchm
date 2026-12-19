@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UVCHM Campus App — Design & Tech Kickoff v2.0</title>
+<style>
+  @page { size: A4; margin: 2cm 2.5cm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #1a1a1a; max-width: 800px; margin: 0 auto; padding: 2rem; }
+  h1 { font-size: 24pt; margin-bottom: 0.3rem; page-break-after: avoid; }
+  h2 { font-size: 16pt; margin-top: 2rem; margin-bottom: 0.8rem; border-bottom: 2px solid #e5e7eb; padding-bottom: 0.3rem; page-break-after: avoid; }
+  h3 { font-size: 13pt; margin-top: 1.5rem; margin-bottom: 0.5rem; page-break-after: avoid; }
+  p { margin-bottom: 0.6rem; }
+  .subtitle { color: #6b7280; font-size: 10pt; margin-bottom: 0.5rem; }
+  .intro { font-size: 11pt; color: #374151; margin-bottom: 1.5rem; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 1.2rem; font-size: 9.5pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f3f4f6; font-weight: 600; }
+  td:first-child { white-space: nowrap; }
+  .wide td:first-child { white-space: normal; }
+  strong { font-weight: 600; }
+  code { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 9pt; background: #f3f4f6; padding: 1px 4px; border-radius: 3px; }
+  ul, ol { margin-left: 1.5rem; margin-bottom: 0.8rem; }
+  li { margin-bottom: 0.3rem; }
+  .checklist { list-style: none; margin-left: 0; }
+  .checklist li::before { content: "☐ "; }
+  .arch { font-family: 'SF Mono', monospace; font-size: 8.5pt; white-space: pre; background: #f9fafb; padding: 1rem; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 1.2rem; line-height: 1.4; overflow-x: auto; }
+  .flow { font-family: 'SF Mono', monospace; font-size: 8.5pt; white-space: pre; background: #f9fafb; padding: 0.8rem; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 1rem; line-height: 1.3; }
+  .badge { display: inline-block; font-size: 8pt; padding: 1px 6px; border-radius: 3px; font-weight: 600; }
+  .done { background: #d1fae5; color: #065f46; }
+  .pending { background: #fef3c7; color: #92400e; }
+  .page-break { page-break-before: always; }
+  .changelog { background: #eff6ff; padding: 1rem; border-radius: 6px; margin-top: 1rem; }
+  .changelog th { background: #dbeafe; }
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 1.5rem 0; }
+  @media print {
+    body { padding: 0; max-width: none; }
+    h2 { break-after: avoid; }
+    .no-print { display: none; }
+  }
+  .print-btn { position: fixed; top: 1rem; right: 1rem; background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 11pt; font-weight: 600; z-index: 100; }
+  .print-btn:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+
+<button class="print-btn no-print" onclick="window.print()">Save as PDF</button>
+
+<h1>UVCHM Campus App — Design & Tech Kickoff</h1>
+<p class="subtitle">Dec 8, 2026 · @Naveen Kumar · <strong>v2.0</strong> (supersedes Nov 27 kickoff)</p>
+
+<p class="intro"><strong>Two Android apps</strong> and a web portal on top of the existing Laravel 11 ERP, for ~200–300 students, their parents, faculty and all administration staff. The <strong>Student app</strong> (React + Capacitor) covers students, parents, alumni and online learners. The <strong>Staff app</strong> (Expo / React Native) covers faculty and every admin role, rebuilt from the 85 web admin controllers. Design should run one phase ahead of development, starting with login, the student home screen, attendance, fees (Phase 1–2) and the staff dashboard (S-A).</p>
+
+<hr>
+
+<h2>Meeting goals</h2>
+<p>Leave this session with an agreed screen list, design system foundation and handoff format, so design can start Phase 1 screens next week.</p>
+<table>
+  <tr><th>#</th><th>Agree on</th><th>Owner</th><th>Output</th></tr>
+  <tr><td>1</td><td>Screen inventory and priority for Phase 1–2 (student) and S-A (staff)</td><td>Design + Product</td><td>Signed-off list</td></tr>
+  <tr><td>2</td><td>Navigation per role (student, parent, faculty, admin)</td><td>Design</td><td>Figma IA page</td></tr>
+  <tr><td>3</td><td>Design tokens → Tailwind config mapping</td><td>Design + Frontend</td><td>Token naming sheet</td></tr>
+  <tr><td>4</td><td>Component list and states (loading, empty, error, offline)</td><td>Design + Frontend</td><td>Figma component page</td></tr>
+  <tr><td>5</td><td>Handoff format (Dev Mode, naming, Zod field rules)</td><td>Frontend</td><td>Handoff checklist</td></tr>
+  <tr><td>6</td><td>Which screens are secure (no screenshots) and Android-only</td><td>Tech</td><td>Flag on every frame</td></tr>
+  <tr><td>7</td><td>Open management decisions that block design</td><td>Product</td><td>Owners + dates</td></tr>
+</table>
+
+<h2>Product at a glance</h2>
+<table class="wide">
+  <tr><th style="width:25%">Item</th><th>Value</th></tr>
+  <tr><td><strong>Users</strong></td><td>~200–300 active students, their parents, faculty, office staff, counsellors, accountants, principals, HODs, placement officers, alumni, online learners</td></tr>
+  <tr><td><strong>Apps</strong></td><td><strong>Student app</strong> (Android + web portal, same React codebase) and <strong>Staff app</strong> (Android APK only, not on Play)</td></tr>
+  <tr><td><strong>Student app tech</strong></td><td>Vite + React + TypeScript + Tailwind CSS + Capacitor; React Router, TanStack Query, React Hook Form + Zod</td></tr>
+  <tr><td><strong>Staff app tech</strong></td><td>Expo (React Native) + TypeScript, TanStack Query, React Hook Form + Zod; native call-log module from Ridhzo</td></tr>
+  <tr><td><strong>Shared code</strong></td><td><code>packages/api-client</code> (typed fetch), <code>packages/schemas</code> (Zod). UI components NOT shared</td></tr>
+  <tr><td><strong>Backend</strong></td><td>Existing Laravel 11 on cPanel; <code>/api/v1/</code> (student) and <code>/api/v1/staff/</code> (staff); Sanctum tokens; <code>{success, data, error, meta}</code> envelope</td></tr>
+  <tr><td><strong>Platforms</strong></td><td>Android app (primary), web portal (same React code). No iOS (staff call logs impossible)</td></tr>
+  <tr><td><strong>Programmes</strong></td><td>Diploma, Advanced Diploma, Master Diploma, Craft Courses, Bartending & Mixology</td></tr>
+  <tr><td><strong>Modules</strong></td><td>10 student + 15 staff: Student & Digital ID, Academics, Attendance, Fees, Mentoring, Learning Centre, Placement & Resume, Alumni, Communication, Admin & Ops + Dashboard, Admissions, HR & Payroll, Finance, Call Logs</td></tr>
+  <tr><td><strong>Payments</strong></td><td>None in-app. Courses unlocked by admin after counter/UPI QR payment</td></tr>
+  <tr><td><strong>Languages</strong></td><td>Student/parent: English + Telugu. Staff: English only</td></tr>
+  <tr><td><strong>Storage</strong></td><td>Cloudflare R2 (10 GB free, ₹0 egress)</td></tr>
+  <tr><td><strong>Push</strong></td><td>Firebase Cloud Messaging (free, unlimited)</td></tr>
+  <tr><td><strong>AI</strong></td><td>OpenRouter (free tier for resume/questions; paid for interviews Phase 7)</td></tr>
+</table>
+<p>Full background: <code>docs/mobile-platform/</code> in the ERP repo (README and docs 01–12).</p>
+
+<h2 class="page-break">Roles and navigation</h2>
+<p><strong>Two apps, seven role groups.</strong> The Student app serves students, parents, alumni and online learners. The Staff app serves faculty and all admin roles — their Spatie permissions decide which screens they see.</p>
+
+<table>
+  <tr><th>Role</th><th>App</th><th>Login method</th><th>Bottom tabs</th><th>Notes</th></tr>
+  <tr><td><strong>Student</strong></td><td>Student (Android + web)</td><td>Enrollment no. + mobile → OTP</td><td>Home · Academics · Learn · Placement · Profile</td><td>Home = attendance %, fee due, timetable, updates, readiness</td></tr>
+  <tr><td><strong>Parent</strong></td><td>Student (Android + web)</td><td>Mobile → OTP; child switcher</td><td>Home · Attendance · Fees · Updates</td><td>Read-only. Switcher when siblings</td></tr>
+  <tr><td><strong>Alumni</strong></td><td>Student (Android + web)</td><td>Same as student</td><td>Directory · Profile · Referrals</td><td>Same login after graduation</td></tr>
+  <tr><td><strong>Online learner</strong></td><td>Student (Android + web)</td><td>Mobile → OTP</td><td>Learn · Profile</td><td>Not a college student</td></tr>
+  <tr><td><strong>Faculty</strong></td><td>Staff (APK)</td><td>Email + password → PIN / fingerprint</td><td>Today · Attendance · Updates · Mentoring · More</td><td>Post updates, mark attendance, mentor, call parents</td></tr>
+  <tr><td><strong>Office staff</strong></td><td>Staff (APK)</td><td>Email + password → PIN</td><td>Dashboard · Enquiries · Students · More</td><td>Admissions, follow-ups, certificates</td></tr>
+  <tr><td><strong>Accountant</strong></td><td>Staff (APK)</td><td>Email + password + OTP → PIN</td><td>Dashboard · Payments · Expenses · More</td><td>OTP required (sensitive role)</td></tr>
+  <tr><td><strong>Principal / HOD</strong></td><td>Staff (APK)</td><td>Email + password (+ OTP) → PIN</td><td>Dashboard · Reports · Approvals · More</td><td>Dashboards, approvals, reports</td></tr>
+  <tr><td><strong>Super-admin</strong></td><td>Staff (APK) + web</td><td>Email + password + OTP → PIN</td><td>Full menu</td><td>Users, roles, settings, health</td></tr>
+</table>
+<p><strong>Staff app distribution:</strong> APK given directly to staff, NOT on Google Play. This allows reading call history and recordings.</p>
+
+<h2 class="page-break">Screen inventory — Student App</h2>
+<p>About <strong>55+ screens</strong> across six student phases and six staff phases. "Secure" = blocks screenshots/recording on Android.</p>
+
+<table>
+  <tr><th>Phase</th><th>Screen</th><th>Role</th><th>Secure</th><th>Notes</th></tr>
+  <tr><td>1</td><td>Splash, force-update, maintenance</td><td>All</td><td>–</td><td>Driven by app-config</td></tr>
+  <tr><td>1</td><td>Login: enrollment no. + mobile → OTP</td><td>Student</td><td>–</td><td>6-digit OTP, resend timer, attempt limit</td></tr>
+  <tr><td>1</td><td>Login: mobile → OTP → student switcher</td><td>Parent</td><td>–</td><td>Switcher only if siblings</td></tr>
+  <tr><td>1</td><td>"Logged in on another device"</td><td>Student</td><td>–</td><td>Explains 1-device lock, request reset</td></tr>
+  <tr><td>1</td><td>Privacy notice + consent</td><td>All</td><td>–</td><td>DPDP Act; parent consent for under-18s</td></tr>
+  <tr><td>2</td><td>Student Home dashboard</td><td>Student</td><td>–</td><td>Cards: attendance, fees, timetable, updates, readiness</td></tr>
+  <tr><td>2</td><td>Profile + update request</td><td>Student</td><td>–</td><td>Reuses ERP update-request flow</td></tr>
+  <tr><td>2</td><td>QR Digital ID</td><td>Student</td><td>–</td><td>Works offline, brightness boost</td></tr>
+  <tr><td>2</td><td>Documents vault</td><td>Student</td><td>–</td><td>Pending / approved / rejected</td></tr>
+  <tr><td>2</td><td>Attendance: summary, calendar, leave</td><td>Student, Parent</td><td>–</td><td>Configurable threshold line</td></tr>
+  <tr><td>2</td><td>Fees: summary, installments, receipt PDF</td><td>Student, Parent</td><td>–</td><td>Overdue state; no "Pay now"</td></tr>
+  <tr><td>2</td><td>Notifications inbox</td><td>All</td><td>–</td><td>Per-category, English + Telugu</td></tr>
+  <tr><td>2</td><td>Parent Home + timetable</td><td>Parent</td><td>–</td><td>Student switcher in header; offline timetable</td></tr>
+  <tr><td>3</td><td>Syllabus, marks, faculty directory</td><td>Student</td><td>–</td><td></td></tr>
+  <tr><td>3</td><td>Daily updates feed + detail</td><td>Student, Parent</td><td>–</td><td>Attachments</td></tr>
+  <tr><td>3</td><td>Mentor slots, booking, feedback</td><td>Student</td><td>–</td><td></td></tr>
+  <tr><td>3</td><td>OJT logbook</td><td>Student</td><td>–</td><td>Sign-off photo</td></tr>
+  <tr><td>4</td><td>Opportunities + apply</td><td>Student</td><td>–</td><td>Eligibility reason when blocked</td></tr>
+  <tr><td>4</td><td>Applications + offer status</td><td>Student</td><td>–</td><td></td></tr>
+  <tr><td>4</td><td>Readiness score</td><td>Student</td><td>–</td><td>Gauge + what to improve</td></tr>
+  <tr><td>4</td><td>Resume builder (10–15 templates, AI polish)</td><td>Student</td><td>–</td><td>AI-unavailable fallback</td></tr>
+  <tr><td>5</td><td>Course catalog + detail</td><td>Student</td><td>–</td><td>Locked / requested / unlocked / expired</td></tr>
+  <tr><td>5</td><td>Video lesson player</td><td>Student</td><td><strong>Yes</strong></td><td>Watermark, speed, resume</td></tr>
+  <tr><td>5</td><td>Audio lesson player</td><td>Student</td><td><strong>Yes</strong></td><td>Lock-screen controls</td></tr>
+  <tr><td>5</td><td>Textbook reader</td><td>Student</td><td><strong>Yes</strong></td><td>No save/share/print</td></tr>
+  <tr><td>5</td><td>Certificate + course progress</td><td>Student</td><td>–</td><td>QR verify (public web)</td></tr>
+  <tr><td>5</td><td>Public catalog + learner login</td><td>Online learner</td><td>–</td><td>Learn + Profile only</td></tr>
+  <tr><td>6</td><td>Alumni directory, achievements</td><td>Alumni</td><td>–</td><td>Filters: batch, employer</td></tr>
+  <tr><td>6</td><td>Delete account request</td><td>All</td><td>–</td><td>Google Play requirement</td></tr>
+  <tr><td>All</td><td>Global states: loading, empty, error, offline</td><td>All</td><td>–</td><td>One pattern each</td></tr>
+</table>
+
+<h2>Screen inventory — Staff App</h2>
+<table>
+  <tr><th>Phase</th><th>Screen</th><th>Role</th><th>Notes</th></tr>
+  <tr><td>S-A</td><td>Login + OTP + PIN setup</td><td>All staff</td><td>PIN/fingerprint after first login; OTP for sensitive roles</td></tr>
+  <tr><td>S-A</td><td>Role-based dashboard</td><td>All staff</td><td>Widgets per role</td></tr>
+  <tr><td>S-A</td><td>Global student search</td><td>All staff</td><td>Available on every screen</td></tr>
+  <tr><td>S-A</td><td>Notifications + my devices</td><td>All staff</td><td>FCM push; device list, remote sign-out</td></tr>
+  <tr><td>S-B</td><td>Mark attendance (tick list)</td><td>Faculty</td><td>Works offline and syncs</td></tr>
+  <tr><td>S-B</td><td>My students, mentees, leave</td><td>Faculty</td><td>Notes, escalation, apply and approve</td></tr>
+  <tr><td>S-B</td><td>Post daily update + approvals</td><td>Faculty</td><td>Batch/subject picker, attachments, push</td></tr>
+  <tr><td>S-C</td><td>Admissions & enquiries</td><td>Office staff</td><td>Tap-to-call, WhatsApp, follow-up reminders</td></tr>
+  <tr><td>S-C</td><td>Student management</td><td>Admin</td><td>Profile tabs: details, fees, attendance, docs</td></tr>
+  <tr><td>S-C</td><td>Call logs: sync, caller ID, note sheet, recordings</td><td>All staff</td><td>Auto-capture, Calls tab on student profile</td></tr>
+  <tr><td>S-D</td><td>Fees & payments</td><td>Accountant</td><td>Record → receipt PDF → WhatsApp. <strong>Totals must match web</strong></td></tr>
+  <tr><td>S-E</td><td>Academics, attendance admin, HR & payroll</td><td>Admin, HR</td><td>Payslip run with review screen</td></tr>
+  <tr><td>S-F</td><td>Finance, assets, certificates, reports, placement, system admin</td><td>Various</td><td>Excel exports via share sheet</td></tr>
+  <tr><td>S-F</td><td>Announcements</td><td>Admin</td><td>Compose, audience, schedule, push stats</td></tr>
+</table>
+
+<h2 class="page-break">Key user flows</h2>
+
+<h3>Student OTP login and device lock</h3>
+<ol>
+  <li>Student enters enrollment number and mobile number.</li>
+  <li>Receives a 6-digit OTP on WhatsApp (SMS fallback).</li>
+  <li>OTP is valid 5 minutes, 5 attempts, with a resend timer.</li>
+  <li>If new device: old phone signed out (1 self-service change per 30 days; more needs admin reset).</li>
+  <li>Token lasts 90 days.</li>
+</ol>
+<p>Error states: wrong OTP, expired OTP, unknown number, too many attempts, already on another device.</p>
+
+<h3>Parent with two children</h3>
+<ol>
+  <li>Parent enters mobile → OTP on WhatsApp.</li>
+  <li>Sees "Choose student" list (name, course, photo).</li>
+  <li>Header shows child's name with switch control.</li>
+  <li>Switching reloads every tab. Parent access is entirely read-only.</li>
+</ol>
+
+<h3>Staff login and security</h3>
+<ol>
+  <li>Email + password.</li>
+  <li>Sensitive roles (finance, HR, users, permissions, settings) → OTP step.</li>
+  <li>Sets up PIN or fingerprint on first login.</li>
+  <li>5-minute idle lock. Staff can use multiple devices (admin can sign out any).</li>
+  <li>Payment edits, salary changes, role changes ask for PIN again.</li>
+</ol>
+
+<h3>Course purchase (no online payment)</h3>
+<ol>
+  <li>Student opens locked course, plays free first lesson.</li>
+  <li>"Request course" → WhatsApp pre-filled message to office.</li>
+  <li>Card shows "Requested — pay at office or UPI QR".</li>
+  <li>Admin unlocks → push notification → "Unlocked" with expiry date.</li>
+</ol>
+
+<h3>Lesson playback</h3>
+<ol>
+  <li>Checks active device. Starts where left off.</li>
+  <li>Moving watermark (name, ERP ID, phone).</li>
+  <li>Sequential unlock; certificate at 100%, added to resume.</li>
+</ol>
+
+<h3>Staff call logs (new — from Ridhzo)</h3>
+<ol>
+  <li>Staff signs call-log notice (one-time, before first sync).</li>
+  <li>Calls to students/parents auto-captured from call history.</li>
+  <li>Note sheet after each call: notes, outcome, next follow-up.</li>
+  <li>Recordings uploaded; playable via signed URL (<code>listen call recordings</code> permission).</li>
+  <li>Calls appear on student profile (web and app).</li>
+</ol>
+
+<h2 class="page-break">Design rules from tech constraints</h2>
+<table class="wide">
+  <tr><th style="width:35%">Constraint</th><th>Design impact</th></tr>
+  <tr><td>Secure screens block screenshots/recording</td><td>No share/save on video, audio, textbook screens. Moving watermark. Recent-apps blank.</td></tr>
+  <tr><td>Paid content = Android app only</td><td>Web shows catalog + free preview; locked lessons say "Open in the app"</td></tr>
+  <tr><td>One active device per student</td><td>"Logged in on another device" screen + self-service change (1 per 30 days)</td></tr>
+  <tr><td>Staff can use multiple devices</td><td>Device list; admin can sign out any. No device lock for staff</td></tr>
+  <tr><td>Offline cache</td><td>Timetable, ID, certificates, resume, last attendance/fees offline with "Last updated" label. Staff: fee/salary never cached</td></tr>
+  <tr><td>No online payment</td><td>Never show "Pay now". Fees = balance + receipt only</td></tr>
+  <tr><td>AI is free-tier and can fail</td><td>Every AI action needs a fallback state</td></tr>
+  <tr><td>Force update</td><td>Blocking screen: Play Store button (student) or APK link (staff)</td></tr>
+  <tr><td>Low-end Android, 4G</td><td>No auto-play video, compressed images, skeleton loaders</td></tr>
+  <tr><td>Accessibility</td><td>Font scaling 200%, 48 dp targets, 4.5:1 contrast, TalkBack labels; colour never the only signal</td></tr>
+  <tr><td>DPDP Act compliance</td><td>Privacy notice at first login; parent consent for under-18s; account deletion</td></tr>
+  <tr><td>Attendance threshold configurable</td><td>Show as a value, not baked into copy or illustrations</td></tr>
+  <tr><td>Staff sensitive actions</td><td>PIN re-entry for payment edits, salary changes, role changes</td></tr>
+</table>
+
+<h2>Design system and handoff</h2>
+<h3>Tokens (Figma → Tailwind / RN)</h3>
+<table>
+  <tr><th>Group</th><th>Figma naming</th><th>Tailwind</th><th>Notes</th></tr>
+  <tr><td>Colour</td><td><code>color/primary/600</code>, <code>color/surface/default</code></td><td><code>colors.primary.600</code>, <code>colors.surface</code></td><td>Light + dark modes</td></tr>
+  <tr><td>Status</td><td><code>color/status/success</code> · <code>warning</code> · <code>danger</code></td><td><code>colors.success</code> etc.</td><td>Attendance warning, fee danger</td></tr>
+  <tr><td>Type</td><td><code>type/heading-lg</code>, <code>type/body</code>, <code>type/caption</code></td><td><code>fontSize</code> + <code>lineHeight</code></td><td>Devanagari/Telugu support</td></tr>
+  <tr><td>Spacing</td><td>4px scale: <code>space/1</code> = 4</td><td>Tailwind default</td><td>No off-scale values</td></tr>
+  <tr><td>Radius</td><td><code>radius/sm</code> · <code>md</code> · <code>lg</code></td><td><code>borderRadius</code></td><td></td></tr>
+</table>
+
+<h3>Components to design first</h3>
+<p><strong>Shared:</strong> app bar, bottom tabs, stat card, list row, status chip, OTP input, form field, buttons, empty/error/offline states, skeleton loader, bottom sheet, toast, PDF preview, video player with watermark.</p>
+<p><strong>Staff only:</strong> call note sheet, approval card, PIN entry, search overlay, attendance tick-list row.</p>
+
+<h3>Every screen in handoff includes</h3>
+<ul class="checklist">
+  <li>Loading, empty, error, offline and no-permission states</li>
+  <li>Field rules beside each input (required, length, format) for Zod schema</li>
+  <li>Copy final, not lorem ipsum; dates DD MMM YYYY, money ₹1,23,456</li>
+  <li>Secure-screen flag and Android-only flag where they apply</li>
+  <li>Frame names <code>Phase/Module/Screen/State</code></li>
+  <li>Ready-for-dev status set in Dev Mode</li>
+</ul>
+
+<h2 class="page-break">Tech architecture</h2>
+<div class="arch">┌─────────────────────────┐  ┌──────────────────────────┐
+│  Student app (Capacitor) │  │  Staff app (Expo/RN)     │
+│  React + TS + Tailwind   │  │  React Native + TS       │
+│  Secure screens, offline │  │  Call logs, PIN lock      │
+│  1 active device         │  │  Multi-device, APK dist   │
+└───────────┬─────────────┘  └────────────┬─────────────┘
+            │   HTTPS /api/v1 bearer      │   HTTPS /api/v1/staff bearer
+            └───────────┬─────────────────┘
+                        ▼
+     ┌──────────────────────────────────────┐
+     │  Laravel 11 ERP (existing, on cPanel) │
+     │  /api/v1 JSON · Sanctum tokens       │
+     │  OTP login · lesson keys · queue jobs │
+     └──────────────────┬───────────────────┘
+     ┌──────────────────┴───────────────────┐
+     │       Data and external services      │
+     ├─────────────┬────────────────────────┤
+     │ MySQL (ERP) │ Cloudflare R2          │
+     │ Source of   │ Videos, PDFs, docs     │
+     │ truth       │ Signed URLs            │
+     ├─────────────┼────────────────────────┤
+     │ ETimeOffice │ Firebase Cloud Msg     │
+     │ Biometric   │ Free Android push      │
+     ├─────────────┼────────────────────────┤
+     │ WhatsApp    │ OpenRouter AI (free)   │
+     │ Meta Cloud  │ Resume, interviews     │
+     │ OTP, alerts │ Server-side only       │
+     └─────────────┴────────────────────────┘</div>
+<p>Apps hold no third-party secrets. Staff API calls the same service as the web controller — logic extracted with tests first.</p>
+
+<h2>Timeline</h2>
+<h3>Student app: 16 weeks + 2 contingency</h3>
+<table>
+  <tr><th>Phase</th><th>Weeks</th><th>What</th></tr>
+  <tr><td>Stage 0</td><td>Before W1</td><td>Security fixes (ship to production on its own)</td></tr>
+  <tr><td><strong>P1</strong> Foundation</td><td>W1–3</td><td>API skeleton, OTP login, device lock, push, app shells</td></tr>
+  <tr><td><strong>P2</strong> Core</td><td>W4–6</td><td>Home, profile, QR ID, docs, attendance, fees, parent, Play testing</td></tr>
+  <tr><td><strong>P3</strong> Academics</td><td>W7–9</td><td>Timetable, daily updates, mentoring, OJT</td></tr>
+  <tr><td><strong>P4</strong> Placements</td><td>W10–11</td><td>Opportunities, resume builder, readiness score</td></tr>
+  <tr><td><strong>P5</strong> Learning</td><td>W12–14</td><td>HLS video, audio, textbook, FLAG_SECURE, certificates</td></tr>
+  <tr><td><strong>P6</strong> Launch</td><td>W15–16</td><td>Alumni, analytics, deletion, Play Store staged release</td></tr>
+  <tr><td>Buffer</td><td>W17–18</td><td>Play review + WhatsApp template delays</td></tr>
+</table>
+
+<h3>Staff app: 24 weeks + 2 contingency (parallel)</h3>
+<table>
+  <tr><th>Phase</th><th>Weeks</th><th>What</th></tr>
+  <tr><td><strong>S-A</strong></td><td>W1–3</td><td>Login, PIN, dashboard, search, notifications, lookups</td></tr>
+  <tr><td><strong>S-B</strong></td><td>W4–7</td><td>Faculty attendance, mentees, leave, daily updates. <strong>Must finish before P3</strong></td></tr>
+  <tr><td><strong>S-C</strong></td><td>W8–12</td><td>Admissions, enquiries, students, call logs, recordings</td></tr>
+  <tr><td><strong>S-D</strong></td><td>W13–16</td><td>Fees & payments. <strong>Release blocker: totals match web</strong></td></tr>
+  <tr><td><strong>S-E</strong></td><td>W17–20</td><td>Academics admin, attendance admin, HR & payroll</td></tr>
+  <tr><td><strong>S-F</strong></td><td>W21–24</td><td>Finance, certificates, reports, placement, system admin, announcements</td></tr>
+</table>
+<p><strong>After launch:</strong> Phase 7 AI interviews (~3 weeks), Phase 8 Telugu tracks (~2 weeks).</p>
+
+<h2>Build progress</h2>
+<table>
+  <tr><th>Task</th><th>Status</th></tr>
+  <tr><td>T1.12a Global search & server time</td><td><span class="badge done">✅ Complete</span></td></tr>
+  <tr><td>T1.12b Dashboard & metrics</td><td><span class="badge done">✅ Complete</span></td></tr>
+  <tr><td>T1.12c Calendar & profile</td><td><span class="badge done">✅ Complete</span></td></tr>
+  <tr><td>T3.1a Mentees & availability</td><td><span class="badge done">✅ Complete</span></td></tr>
+  <tr><td>T3.1b Faculty leave & HR approvals</td><td><span class="badge done">✅ Complete</span></td></tr>
+  <tr><td>All other tasks</td><td><span class="badge pending">⬜ Not started</span></td></tr>
+</table>
+
+<h2>Success metrics</h2>
+<table>
+  <tr><th>#</th><th>Goal</th><th>Metric</th><th>Target</th></tr>
+  <tr><td>G1</td><td>Students use the app daily</td><td>7-day active ÷ enrolled</td><td>≥ 70% by 8 weeks</td></tr>
+  <tr><td>G2</td><td>Parents informed</td><td>Parent accounts with ≥ 1 login</td><td>≥ 60% of students</td></tr>
+  <tr><td>G3</td><td>Faculty on phones</td><td>Classes marked in Staff app</td><td>≥ 80% by S-B end</td></tr>
+  <tr><td>G4</td><td>Calls on record</td><td>Staff with call sync on</td><td>≥ 95%</td></tr>
+  <tr><td>G5</td><td>App = web</td><td>Fee totals match</td><td><strong>100%</strong> (blocker)</td></tr>
+  <tr><td>G6</td><td>Stable</td><td>Crash-free sessions</td><td>≥ 99.5%</td></tr>
+  <tr><td>G7</td><td>Fast</td><td>API p95; cold start</td><td>&lt; 500 ms; &lt; 3 s</td></tr>
+  <tr><td>G8</td><td>Content secure</td><td>Screen recording = black</td><td>100%</td></tr>
+</table>
+
+<h2 class="page-break">Budget summary</h2>
+<h3>One-time build</h3>
+<table>
+  <tr><th>Component</th><th>Timeline</th><th>Estimated cost</th></tr>
+  <tr><td>Laravel API extensions</td><td>3–4 weeks</td><td>₹60,000 – ₹1,00,000</td></tr>
+  <tr><td>Student app (all modules)</td><td>9–12 weeks</td><td>₹2,20,000 – ₹3,80,000</td></tr>
+  <tr><td>Google Play Console</td><td>One-time</td><td>$25 (~₹2,100)</td></tr>
+  <tr><td><strong>Total student track</strong></td><td><strong>12–16 weeks</strong></td><td><strong>₹2.8L – ₹4.8L</strong></td></tr>
+  <tr><td>Staff app (full rebuild + call logs)</td><td>~26 weeks, parallel</td><td>₹4.8L – ₹8.5L</td></tr>
+</table>
+<h3>Monthly running</h3>
+<table>
+  <tr><th>Service</th><th>Cost</th><th>Notes</th></tr>
+  <tr><td>Cloudflare R2</td><td>₹0 – ₹1,500/mo</td><td>10 GB free</td></tr>
+  <tr><td>Firebase (push)</td><td>₹0</td><td>Unlimited</td></tr>
+  <tr><td>OpenRouter AI</td><td>₹0 until Phase 7</td><td></td></tr>
+  <tr><td><strong>Total new monthly</strong></td><td><strong>₹0 – ₹1,500/mo</strong></td><td></td></tr>
+</table>
+
+<h2>Open questions</h2>
+<p>Items 1–4 block Phase 1 design. Close them or name an owner and date.</p>
+<table class="wide">
+  <tr><th>#</th><th>Question</th><th>Owner</th><th>Build default</th></tr>
+  <tr><td>1</td><td>Student login: enrollment + mobile + OTP, or password?</td><td>Management</td><td>OTP (recommended)</td></tr>
+  <tr><td>2</td><td>Parent login: separate OTP with switcher, or shared view?</td><td>Management</td><td>Separate OTP + switcher</td></tr>
+  <tr><td>3</td><td>WhatsApp provider: Meta Cloud API or Watxio?</td><td>Management</td><td>Existing Meta Cloud API</td></tr>
+  <tr><td>4</td><td>Brand: logo files, colours, font available, or design proposes?</td><td>Design</td><td>—</td></tr>
+  <tr><td>5</td><td>Learn tab: always visible or after first course unlock?</td><td>Design + Product</td><td>—</td></tr>
+  <tr><td>6</td><td>Learning Centre pricing: per course, annual, or bundles?</td><td>Management</td><td>WhatsApp request + admin unlock</td></tr>
+  <tr><td>7</td><td>Faculty mentoring: free or paid?</td><td>Management</td><td>Free</td></tr>
+  <tr><td>8</td><td>Alumni sign-up: auto-approved or admin approval?</td><td>Management</td><td>Manual approval</td></tr>
+  <tr><td>9</td><td>Staff call logs: notice, recording retention, who listens, college vs personal phones?</td><td>Management</td><td>Sync on; recordings off until approved</td></tr>
+  <tr><td>10</td><td>Dark mode in v1, or light only?</td><td>Design</td><td>—</td></tr>
+  <tr><td>11</td><td>Who writes in-app copy and WhatsApp templates?</td><td>Product</td><td>—</td></tr>
+  <tr><td>12</td><td>Online learner pricing + certificate wording?</td><td>Management</td><td>—</td></tr>
+  <tr><td>13</td><td>Google Play billing rules + GST for online courses?</td><td>Mgmt + Acct</td><td>—</td></tr>
+  <tr><td>14</td><td>AI interview budget: ₹1,000/mo cap, 4/month per student?</td><td>Management</td><td>Not built until decided</td></tr>
+  <tr><td>15</td><td>Telugu voice: stock AI, faculty clone, or human?</td><td>Management</td><td>Not built until decided</td></tr>
+  <tr><td>16</td><td>Who gets <code>send announcements</code>? Quiet hours 21:00–07:00?</td><td>Management</td><td>Principal, admin, coordinator</td></tr>
+</table>
+
+<h2>Dependencies</h2>
+<table>
+  <tr><th>Dependency</th><th>Needed by</th><th>Owner</th></tr>
+  <tr><td>Confirm production queue (Redis/Horizon or database + cron)</td><td>Phase 1</td><td>Developer + hosting</td></tr>
+  <tr><td>Cloudflare R2 account and bucket</td><td>Phase 1</td><td>UVCHM</td></tr>
+  <tr><td>Firebase project (two Android apps)</td><td>Phase 1 / S-A</td><td>Developer</td></tr>
+  <tr><td>Google Play developer account</td><td>Phase 2</td><td>UVCHM</td></tr>
+  <tr><td>WhatsApp templates approved by Meta (2 weeks lead)</td><td>Phase 2</td><td>UVCHM</td></tr>
+  <tr><td>APK signing key with two custodians</td><td>S-A</td><td>UVCHM</td></tr>
+  <tr><td>Ridhzo app and server source (read-only)</td><td>S-A, S-C</td><td>Developer</td></tr>
+</table>
+
+<hr>
+
+<div class="changelog">
+<h3>Changelog from Nov 27 kickoff (v1.0)</h3>
+<table>
+  <tr><th style="width:20%">Area</th><th style="width:38%">v1.0 (Nov 27)</th><th>v2.0 (Dec 8)</th></tr>
+  <tr><td>Apps</td><td>One React + Capacitor app</td><td>Two apps: Student (Capacitor) + Staff (Expo/RN)</td></tr>
+  <tr><td>Staff coverage</td><td>Only new admin screens</td><td>Full rebuild of all 85 web controllers</td></tr>
+  <tr><td>Staff login</td><td>Same as student</td><td>Email + password → PIN/fingerprint, OTP for sensitive</td></tr>
+  <tr><td>Call logs</td><td>Not mentioned</td><td>Major feature: auto-capture, recordings, note sheet</td></tr>
+  <tr><td>Screens</td><td>~45</td><td>~55+</td></tr>
+  <tr><td>Timeline</td><td>18 weeks</td><td>Student 16+2, Staff 24+2 (parallel)</td></tr>
+  <tr><td>Languages</td><td>English first, Hindi/Telugu later</td><td>English + Telugu (student), English (staff)</td></tr>
+  <tr><td>Open questions</td><td>12 items</td><td>16 items with build defaults</td></tr>
+  <tr><td>Roles</td><td>7</td><td>9+ (expanded staff with security tiers)</td></tr>
+  <tr><td>Build progress</td><td>None</td><td>5 tasks complete (T1.12, T3.1)</td></tr>
+  <tr><td>Budget</td><td>Student only</td><td>Student ₹2.8–4.8L + Staff ₹4.8–8.5L</td></tr>
+</table>
+</div>
+
+<p style="text-align: center; color: #9ca3af; margin-top: 2rem; font-size: 9pt;">UVCHM Campus App — Design & Tech Kickoff v2.0 · Dec 8, 2026 · Page 1 of 1</p>
+
+</body>
+</html>
